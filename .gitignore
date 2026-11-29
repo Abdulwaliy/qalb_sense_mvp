@@ -25,10 +25,7 @@ dist-ssr
 
 .vercel
 
-# Ignore Firebase config
-src/services/firebase.js
-
-node_modules
-dist
+# Ignore local env files
 .env
+.env.local
 server/.env
