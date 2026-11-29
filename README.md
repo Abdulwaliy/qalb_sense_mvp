@@ -1,16 +1,118 @@
-# React + Vite
+# QalbSense *(by Fitrah)*
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+> **Sense your heart. Learn Tazkiyah. Return to Allah.**  
+> *Grounded in revelation. Dedicated to healing the heart.*
 
-Currently, two official plugins are available:
+**QalbSense** is an Islamic personal development, *Muḥāsabah* (self-reflection), and *Tazkiyat an-Nafs* web application rooted in the Qur’an, authentic Sunnah, and 14 centuries of classical Islamic psychology (Imam Ibn Taymiyyah, Imam al-Ghazālī, Ibn al-Qayyim, and Abu Zayd al-Balkhī).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+---
 
-## React Compiler
+## Core Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### Public Sanctuary & Education
+- **Landing Page (`/`):** Introduces QalbSense’s Prophetic *Waqfah → Kashf → Tadabbur & Du‘ā’* rhythm, the Qur’an as *Shifā’* (*Surah Yūnus 10:57*), an interactive app preview, and *Amanah* privacy commitments.
+- **Founding Cohort Waitlist (`/waitlist`):** Captures early cohort signups and interest areas in Firestore.
+- **Tazkiyah Journal Blog (`/blog`, `/blog/:slug`):** Editorial essays on *Tazkiyat an-Nafs* and heart psychology, backed by a **Firebase Blog CMS** (`/admin/blog`) with drafts, publishing, and mood-tag linking.
 
-## Expanding the ESLint configuration
+### Daily Sanctuary App (`/app`)
+- **2-Step Mood & Intensity Check-In:** Track inner states across 20 nuanced Islamic psychology emotions (*Qabḍ*, *Basṭ*, *Sakīnah*, *Al-Qalaq*, *Nadam*, etc.) calibrated by intensity.
+- **Mood-Aware Voice & Text Journaling:** Reflective prompts, auto-saved local drafts, and hands-free voice journaling.
+- **Revelation-Anchored AI Reflections (Pop-Out Modal):**
+  - Concise, plain-English single-paragraph reflections with all Arabic terms translated in context.
+  - **Dynamic Verified Sunnah Matching:** Selects from a curated library of authentic Hadiths (*Sahih al-Bukhari*, *Sahih Muslim*, *Sunan Abi Dawud*, *Jami‘ at-Tirmidhi*, *Sunan Ibn Majah*) matched to both mood and journal content.
+  - **Dynamic *Asmā’ullāh al-Ḥusnā*:** Weaves in a fitting Name of Allah when relevant.
+  - **Qur’an Verification, Audio & Tafsīr:** Verifies Āyāt via the **Quran Foundation Content API v4** (with curated fallback), Alafasy recitation audio, and *Tafsīr Ibn Kathīr*.
+  - **Multi-Provider Resilience & Guardrails:** Groq (`openai/gpt-oss-120b` → `openai/gpt-oss-20b`) with automatic **Gemini (`gemini-3.8-flash`)** backup, plus scope and safety guardrails.
+- **Weekly Heart & Learning Mirror (`/weekly-digest` — Semantic Vector RAG):**
+  - Combines the last 7 days of mood check-ins, reflections, Sunnah steps practiced, and Tazkiyah Blog essays read.
+  - Uses **Gemini vector embeddings (`gemini-embedding-001`)** + cosine similarity (`server/ragService.js`) to recommend the most relevant unread Tazkiyah essay.
+- **History & Vision Tabs:** `Home` · `Mood` · `Journal` · `Reflect` · `Digest` · `Coming Soon` (locked preview of upcoming *Qalb* expansions: *Niyyah & Ikhlāṣ*, *Khushū‘ in Ṣalāh*, *Amrāḍ al-Qulūb*, *‘Aql & Istikhārah*, *Tazkiyah Courses*, and *Heart Pharmacy & Ṣuḥbah*).
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+---
+
+## Tech Stack
+
+- **Frontend:** React 19, Vite 7, React Router 7
+- **Backend:** Node.js, Express 5 (`server/index.js`) hosted on Render
+- **Auth & Database:** Firebase Authentication & Cloud Firestore (with per-user `firestore.rules`)
+- **AI & Islamic APIs:**
+  - Groq Chat Completions API (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`)
+  - Google Gemini API (`gemini-3.8-flash` backup + `gemini-embedding-001` for Semantic RAG)
+  - Quran Foundation Content API v4 (OAuth2 `client_credentials` + Tafsīr & Audio)
+- **Deployment:** GitHub Pages (`.github/workflows/deploy-pages.yml`) & Render (`render.yaml`)
+
+---
+
+## Project Structure
+
+```text
+qalb_sense_mvp/
+├── .github/workflows/deploy-pages.yml   # Automated GitHub Pages build & deploy
+├── firestore.rules                      # Per-user Firestore security & CMS admin rules
+├── render.yaml                          # Render Blueprint for backend API
+├── server/
+│   ├── index.js                         # Express API (/api/reflection, /api/weekly-digest, /api/ayah, /api/tafsir, /health)
+│   ├── quranService.js                  # Quran Foundation v4 OAuth, verse/Tafsir lookup & curated fallback
+│   ├── sunnahService.js                 # Verified Hadith library & dynamic Name of Allah matching
+│   ├── ragService.js                    # Blog chunking, Gemini vector embeddings & cosine similarity
+│   └── .env.example                     # Backend environment variable template
+└── src/
+    ├── App.jsx                          # Host/path routing (Landing vs /app) + lazy-loaded routes
+    ├── constants/moods.js               # 20 Islamic psychology moods, intensities & prompts
+    ├── data/blogPosts.js                # Starter Tazkiyah Blog essays
+    ├── services/                        # Firebase, AI, Blog CMS, Weekly RAG Digest & History services
+    ├── utils/                           # Domain routing & reflection section parser
+    └── components/                      # LandingPage, WaitlistPage, BlogPage, BlogAdmin, Dashboard, Histories, WeeklyDigest, ComingSoon
+```
+
+---
+
+## Local Development
+
+### 1. Frontend
+```bash
+npm install
+```
+Create a `.env.local` file in the root directory:
+```env
+VITE_FIREBASE_API_KEY="your_firebase_web_api_key"
+```
+Start the Vite dev server (`http://localhost:5173`):
+```bash
+npm run dev
+```
+
+### 2. Backend (`server/`)
+```bash
+cd server
+npm install
+```
+Copy `server/.env.example` to `server/.env` and fill in your credentials:
+```env
+GROQ_API_KEY="your_groq_api_key"
+GROQ_MODEL="openai/gpt-oss-120b"
+GEMINI_API_KEY="your_gemini_api_key"
+GEMINI_MODEL="gemini-3.8-flash"
+AI_PROVIDER="groq"
+QURAN_ENV="prelive"
+QURAN_CLIENT_ID="your_quran_client_id"
+QURAN_CLIENT_SECRET="your_quran_client_secret"
+PORT=5000
+```
+Start the backend (`http://localhost:5000`):
+```bash
+npm start
+```
+
+---
+
+## Documentation Included
+- `QalbSense_Technical_Documentation_Full.pdf` — Full platform technical documentation
+- `QalbSense_Reflection_AI_Technical_Doc.pdf` — Reflection AI, guardrails, and verification architecture
+- `QalbSense_Product_Ideas_and_Roadmap.pdf` — 4-phase product & course roadmap
+- `QalbSense_Pre_Launch_Checklist.pdf` — Production launch readiness checklist
+
+---
+
+## Disclaimer
+QalbSense is a spiritual reflection and personal development companion grounded in the Qur’an and Sunnah. It is **not** a substitute for licensed medical care, clinical therapy, or emergency mental-health support.
