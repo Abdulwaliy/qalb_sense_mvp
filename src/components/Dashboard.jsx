@@ -1,14 +1,12 @@
 import { useState, useEffect, useRef } from "react";
-import { logMood } from "../services/moodService.js";
-import { addJournal } from "../services/journalService.js";
-import { saveReflection, toggleReflectionFlag } from "../services/reflectionService.js";
-import { generateReflection, fetchMoodAyah } from "../services/aiService.js";
-import { Link, useLocation } from "react-router-dom";
+import { logMood, updateMoodNote } from "../services/moodService.js";
+import { fetchMoodAyah } from "../services/aiService.js";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { logout } from "../services/authService.js";
 import { getLandingUrl } from "../utils/domain.js";
-import StructuredReflection from "./StructuredReflection.jsx";
 import AyahActions from "./AyahActions.jsx";
-import { MOOD_OPTIONS, CORE_MOOD_STATES, INTENSITY_OPTIONS, JOURNAL_PROMPTS } from "../constants/moods.js";
+import BottomNav from "./BottomNav.jsx";
+import { MOOD_OPTIONS, CORE_MOOD_STATES, INTENSITY_OPTIONS } from "../constants/moods.js";
 
 /* ─────────────────────────────────────────
    DATA
@@ -52,11 +50,13 @@ const NavHome = ({ active }) => (
       stroke={active ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinecap="round" />
   </svg>
 );
-const NavMood = ({ active }) => (
+const NavHistory = ({ active }) => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-    <path d="M10 16.6s-5.8-3.5-6.8-7.3a3.7 3.7 0 0 1 6.8-3 3.7 3.7 0 0 1 6.8 3c-1 3.8-6.8 7.3-6.8 7.3Z"
-      fill={active ? "rgba(22, 119, 84, 0.16)" : "none"}
-      stroke={active ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinejoin="round" />
+    <circle cx="10" cy="10" r="6.8"
+      fill={active ? "rgba(22, 119, 84, 0.14)" : "none"}
+      stroke={active ? "#167754" : "#6b7d72"} strokeWidth="1.55" />
+    <path d="M10 6.2v4l2.6 1.6"
+      stroke={active ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 const NavJournal = ({ active }) => (
@@ -86,14 +86,13 @@ const NavDigest = ({ active }) => (
       stroke={active ? "#167754" : "#6b7d72"} strokeWidth="1.5" strokeLinecap="round" />
   </svg>
 );
-const NavSoon = ({ active }) => (
+const NavQA = ({ active }) => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-    <rect x="4.5" y="8.8" width="11" height="8" rx="2.4"
-      fill={active ? "rgba(22, 119, 84, 0.16)" : "none"}
-      stroke={active ? "#167754" : "#6b7d72"} strokeWidth="1.55" />
-    <path d="M7 8.8V6.7a3 3 0 0 1 6 0v2.1"
-      stroke={active ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinecap="round" />
-    <circle cx="10" cy="12.8" r="1.1" fill={active ? "#167754" : "#6b7d72"} />
+    <path d="M4 5.2A2.2 2.2 0 0 1 6.2 3h7.6A2.2 2.2 0 0 1 16 5.2v6.6a2.2 2.2 0 0 1-2.2 2.2H8.4L4.8 17v-3H6.2A2.2 2.2 0 0 1 4 11.8V5.2Z"
+      fill={active ? "rgba(22, 119, 84, 0.15)" : "none"}
+      stroke={active ? "#167754" : "#6b7d72"} strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M8.5 7.2a1.6 1.6 0 1 1 2.2 1.5c-.5.2-.7.6-.7 1.1M10 11.6h.01"
+      stroke={active ? "#167754" : "#6b7d72"} strokeWidth="1.5" strokeLinecap="round" />
   </svg>
 );
 
@@ -274,14 +273,46 @@ export default function Dashboard({ user }) {
   }, [journalContent]);
 
   /* ── Mood ── */
+  const navigate = useNavigate();
+  const [lastLoggedMoodId, setLastLoggedMoodId] = useState(null);
+
+  const persistLatestMood = (moodLabel, intensityLabel) => {
+    try {
+      localStorage.setItem(
+        `qalbsense_latest_mood_${user?.uid || "guest"}`,
+        JSON.stringify({ mood: moodLabel, intensity: intensityLabel, timestamp: Date.now() })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   const handleMoodSelect = async (mood) => {
     try {
-      await logMood(user.uid, mood.label, selectedIntensity);
+      const id = await logMood(user.uid, mood.label, selectedIntensity);
+      setLastLoggedMoodId(id);
       setSelectedMood(mood.label);
+      persistLatestMood(mood.label, selectedIntensity);
       showToast(`Mood logged: ${mood.label}`);
     } catch (err) {
       console.error(err);
       showToast("Failed to log mood");
+    }
+  };
+
+  const handleIntensitySelect = async (intensityLabel) => {
+    setSelectedIntensity(intensityLabel);
+    if (selectedMood) {
+      persistLatestMood(selectedMood, intensityLabel);
+    }
+    if (lastLoggedMoodId && selectedMood) {
+      try {
+        await updateMoodNote(lastLoggedMoodId, intensityLabel);
+        showToast(`Saved: ${selectedMood} · ${intensityLabel}`);
+      } catch (err) {
+        console.error(err);
+        showToast("Could not update intensity");
+      }
     }
   };
 
@@ -747,7 +778,7 @@ export default function Dashboard({ user }) {
                       <button
                         key={opt.label}
                         type="button"
-                        onClick={() => setSelectedIntensity(opt.label)}
+                        onClick={() => handleIntensitySelect(opt.label)}
                         style={{
                           padding: "7px 10px",
                           borderRadius: 999,
@@ -802,131 +833,48 @@ export default function Dashboard({ user }) {
             </div>
           </div>
 
-          {/* ── JOURNAL ── */}
+          {/* ── JOURNAL CTA CARD ── */}
           <SectionCard style={{ marginTop: 18 }} className="qalb-section-3">
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingRight: 20 }}>
-              <SectionHeader
-                icon={<IconBook />}
-                title="Muhāsabah Journal"
-                badge={activeMood ? activeMood.emoji : "✎"}
-              />
-              {speechSupported && (
+            <SectionHeader
+              icon={<IconBook />}
+              title="Muhāsabah Journal"
+              badge={activeMood ? activeMood.emoji : "✎"}
+            />
+            <div style={{ padding: "8px 20px 20px" }}>
+              <p style={{ margin: "0 0 14px", fontSize: 13.5, lineHeight: 1.6, color: "#4d6356" }}>
+                {selectedMood
+                  ? `You checked in feeling ${selectedMood.toLowerCase()}. Take a quiet moment to pour your heart out and receive Qur’ān & Sunnah guidance.`
+                  : "Ready to write what’s on your heart? Open your private Muhāsabah studio to journal and receive Qur’ān & Sunnah guidance."}
+              </p>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <button
                   type="button"
-                  onClick={handleToggleVoice}
+                  onClick={() => navigate("/journal", { state: { selectedMood, selectedIntensity } })}
+                  className="qalb-btn-reflect"
+                  style={{ flex: 2, minWidth: 180 }}
+                >
+                  ✎ Open Journal Studio →
+                </button>
+                <Link
+                  to="/history"
                   style={{
-                    display: "inline-flex",
+                    flex: 1,
+                    minWidth: 120,
+                    display: "flex",
                     alignItems: "center",
-                    gap: 5,
-                    padding: "5px 11px",
-                    borderRadius: 999,
-                    border: isListening ? "1.5px solid #c0392b" : "1px solid #d5e0d5",
-                    background: isListening ? "#fdf2f0" : "#ffffff",
-                    color: isListening ? "#c0392b" : "#167754",
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    transition: "all 0.2s",
+                    justifyContent: "center",
+                    padding: "12px 14px",
+                    borderRadius: 14,
+                    border: "1.5px solid #d5e0d5",
+                    background: "#ffffff",
+                    color: "#3d5247",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    textDecoration: "none",
                   }}
                 >
-                  <span>{isListening ? "●" : "🎙️"}</span>
-                  <span>{isListening ? "Listening…" : "Speak"}</span>
-                </button>
-              )}
-            </div>
-            <div style={{ padding: "12px 20px 20px" }}>
-              <p style={{ margin: "0 0 10px", fontSize: 11.5, color: "#687b6f", fontStyle: "italic" }}>
-                Begin with Bismillah — this sanctuary is private between you and Allah.
-              </p>
-
-              {/* Mood-Aware Guided Prompt */}
-              {(() => {
-                const prompts = JOURNAL_PROMPTS[selectedMood] || JOURNAL_PROMPTS.default;
-                const activePrompt = prompts[promptIdx % prompts.length];
-                return (
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      justifyContent: "space-between",
-                      gap: 10,
-                      marginBottom: 12,
-                      padding: "10px 12px",
-                      borderRadius: 12,
-                      background: "#f5f8f3",
-                      border: "1px solid #e0e9dd",
-                    }}
-                  >
-                    <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: "#2d4537", fontWeight: 500 }}>
-                      “{activePrompt}”
-                    </p>
-                    {prompts.length > 1 && (
-                      <button
-                        type="button"
-                        title="Another prompt"
-                        onClick={() => setPromptIdx(i => i + 1)}
-                        style={{
-                          flexShrink: 0,
-                          border: "1px solid #d2dfd0",
-                          background: "#ffffff",
-                          color: "#167754",
-                          borderRadius: 999,
-                          padding: "3px 9px",
-                          fontSize: 11,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                        }}
-                      >
-                        ↻
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
-
-              <textarea
-                ref={textareaRef}
-                className="qalb-textarea"
-                rows={4}
-                placeholder="Write what is on your heart…"
-                value={journalContent}
-                onChange={e => {
-                  setJournalContent(e.target.value);
-                  if (scopeNotice) setScopeNotice("");
-                }}
-              />
-              {scopeNotice && (
-                <div
-                  style={{
-                    marginTop: 10,
-                    padding: "11px 14px",
-                    borderRadius: 12,
-                    border: "1px solid #e3decb",
-                    background: "#fcfaf3",
-                    color: "#5b481b",
-                    fontSize: 12.5,
-                    lineHeight: 1.55,
-                  }}
-                >
-                  <strong style={{ display: "block", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: "#8c6d23", marginBottom: 3 }}>
-                    Gentle Reminder
-                  </strong>
-                  {scopeNotice}
-                </div>
-              )}
-              <div className="qalb-btn-row">
-                <button className="qalb-btn-save" onClick={handleSaveJournal}>
-                  Save only
-                </button>
-                {journalContent.trim() && (
-                  <button
-                    className="qalb-btn-reflect"
-                    onClick={handleReflection}
-                    disabled={isReflecting}
-                  >
-                    {isReflecting ? "Reflecting…" : "✦ Reflect"}
-                  </button>
-                )}
+                  View History
+                </Link>
               </div>
             </div>
           </SectionCard>
@@ -1137,32 +1085,7 @@ export default function Dashboard({ user }) {
           )}
 
           {/* ── BOTTOM NAV ── */}
-          <nav className="qalb-nav">
-            <Link to="/" className={`qalb-nav-item${location.pathname === "/" ? " active" : ""}`}>
-              <div className="qalb-nav-icon-wrap"><NavHome active={location.pathname === "/"} /></div>
-              <span className="qalb-nav-label">Home</span>
-            </Link>
-            <Link to="/mood-history" className={`qalb-nav-item${location.pathname === "/mood-history" ? " active" : ""}`}>
-              <div className="qalb-nav-icon-wrap"><NavMood active={location.pathname === "/mood-history"} /></div>
-              <span className="qalb-nav-label">Mood</span>
-            </Link>
-            <Link to="/journal-history" className={`qalb-nav-item${location.pathname === "/journal-history" ? " active" : ""}`}>
-              <div className="qalb-nav-icon-wrap"><NavJournal active={location.pathname === "/journal-history"} /></div>
-              <span className="qalb-nav-label">Journal</span>
-            </Link>
-            <Link to="/reflection-history" className={`qalb-nav-item${location.pathname === "/reflection-history" ? " active" : ""}`}>
-              <div className="qalb-nav-icon-wrap"><NavReflect active={location.pathname === "/reflection-history"} /></div>
-              <span className="qalb-nav-label">Reflect</span>
-            </Link>
-            <Link to="/weekly-digest" className={`qalb-nav-item${location.pathname === "/weekly-digest" ? " active" : ""}`}>
-              <div className="qalb-nav-icon-wrap"><NavDigest active={location.pathname === "/weekly-digest"} /></div>
-              <span className="qalb-nav-label">Digest</span>
-            </Link>
-            <Link to="/coming-soon" className={`qalb-nav-item${location.pathname === "/coming-soon" ? " active" : ""}`}>
-              <div className="qalb-nav-icon-wrap"><NavSoon active={location.pathname === "/coming-soon"} /></div>
-              <span className="qalb-nav-label">Coming Soon</span>
-            </Link>
-          </nav>
+          <BottomNav />
 
         </div>
 

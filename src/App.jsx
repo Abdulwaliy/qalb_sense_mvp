@@ -8,11 +8,12 @@ const LandingPage = lazy(() => import("./components/LandingPage.jsx"));
 const WaitlistPage = lazy(() => import("./components/WaitlistPage.jsx"));
 const BlogPage = lazy(() => import("./components/BlogPage.jsx"));
 const BlogAdmin = lazy(() => import("./components/BlogAdmin.jsx"));
-const MoodHistory = lazy(() => import("./components/MoodHistory.jsx"));
-const JournalHistory = lazy(() => import("./components/JournalHistory.jsx"));
+const HistoryPage = lazy(() => import("./components/HistoryPage.jsx"));
+const JournalStudio = lazy(() => import("./components/JournalStudio.jsx"));
 const Dashboard = lazy(() => import("./components/Dashboard.jsx"));
 const ReflectionHistory = lazy(() => import("./components/ReflectionHistory.jsx"));
 const WeeklyDigest = lazy(() => import("./components/WeeklyDigest.jsx"));
+const SunnahQA = lazy(() => import("./components/SunnahQA.jsx"));
 const ComingSoon = lazy(() => import("./components/ComingSoon.jsx"));
 
 function RouteFallback() {
@@ -35,10 +36,13 @@ function AppRoutes({ user }) {
   return (
     <Routes>
       <Route path="/" element={<Dashboard user={user} />} />
-      <Route path="/mood-history" element={<MoodHistory user={user} />} />
-      <Route path="/journal-history" element={<JournalHistory user={user} />} />
+      <Route path="/journal" element={<JournalStudio user={user} />} />
+      <Route path="/history" element={<HistoryPage user={user} />} />
+      <Route path="/mood-history" element={<HistoryPage user={user} initialTab="moods" />} />
+      <Route path="/journal-history" element={<HistoryPage user={user} initialTab="journals" />} />
       <Route path="/reflection-history" element={<ReflectionHistory user={user} />} />
       <Route path="/weekly-digest" element={<WeeklyDigest user={user} />} />
+      <Route path="/sunnah-qa" element={<SunnahQA user={user} />} />
       <Route path="/coming-soon" element={<ComingSoon user={user} />} />
       <Route path="/admin/blog" element={<BlogAdmin user={user} />} />
       <Route path="/login" element={<Navigate to="/" replace />} />

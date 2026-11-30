@@ -59,14 +59,26 @@ export default function StructuredReflection({
                 {verifiedSunnah.transliteration}
               </p>
             )}
+            {verifiedSunnah.narrator && (
+              <p style={{ margin: "0 0 4px", fontSize: 11.5, fontWeight: 600, color: "#4d6356" }}>
+                {verifiedSunnah.narrator}
+              </p>
+            )}
             {verifiedSunnah.translation && (
               <p style={{ margin: "0 0 6px", fontSize: 12.5, color: "#1d3129", lineHeight: 1.55 }}>
                 “{verifiedSunnah.translation}”
               </p>
             )}
-            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#0d5f3f", textTransform: "uppercase" }}>
-              ✓ Verified Sunnah · {verifiedSunnah.source}
-            </span>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
+              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#0d5f3f", textTransform: "uppercase" }}>
+                {verifiedSunnah.verified ? "✓ Verified via SunnahSource" : "✓ Curated Sunnah"} · {verifiedSunnah.source}
+              </span>
+              {verifiedSunnah.inBookRef && (
+                <span style={{ fontSize: 10, color: "#586b61" }}>
+                  {verifiedSunnah.inBookRef}{verifiedSunnah.chapterEnglish ? ` · ${verifiedSunnah.chapterEnglish}` : ""}
+                </span>
+              )}
+            </div>
           </div>
         )}
 
@@ -217,14 +229,26 @@ export default function StructuredReflection({
                   {verifiedSunnah.transliteration}
                 </p>
               )}
+              {verifiedSunnah.narrator && (
+                <p style={{ margin: "0 0 4px", fontSize: 11, fontWeight: 600, color: "#4d6356" }}>
+                  {verifiedSunnah.narrator}
+                </p>
+              )}
               {verifiedSunnah.translation && (
                 <p style={{ margin: "0 0 4px", fontSize: 12, color: "#1d3129", lineHeight: 1.5 }}>
                   “{verifiedSunnah.translation}”
                 </p>
               )}
-              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#0d5f3f", textTransform: "uppercase" }}>
-                ✓ Verified Sunnah · {verifiedSunnah.source}
-              </span>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
+                <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#0d5f3f", textTransform: "uppercase" }}>
+                  {verifiedSunnah.verified ? "✓ Verified via SunnahSource" : "✓ Curated Sunnah"} · {verifiedSunnah.source}
+                </span>
+                {verifiedSunnah.inBookRef && (
+                  <span style={{ fontSize: 10, color: "#586b61" }}>
+                    {verifiedSunnah.inBookRef}
+                  </span>
+                )}
+              </div>
             </div>
           )}
           {sec.isAnchor && verifiedAyah?.arabic && (

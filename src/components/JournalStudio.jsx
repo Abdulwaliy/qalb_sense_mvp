@@ -1,0 +1,845 @@
+import { useState, useEffect, useRef } from "react";
+import { addJournal } from "../services/journalService.js";
+import { saveReflection, toggleReflectionFlag } from "../services/reflectionService.js";
+import { generateReflection } from "../services/aiService.js";
+import { logout } from "../services/authService.js";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { getLandingUrl } from "../utils/domain.js";
+import StructuredReflection from "./StructuredReflection.jsx";
+import BottomNav from "./BottomNav.jsx";
+import {
+  MOOD_OPTIONS,
+  CORE_MOOD_STATES,
+  INTENSITY_OPTIONS,
+  JOURNAL_PROMPTS,
+} from "../constants/moods.js";
+
+/* ─────────────────────────────────────────
+   NAV & FEATURE ICONS
+───────────────────────────────────────── */
+const NavHome = ({ a }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+    <path d="M3 9.2 10 3.2l7 6v7.1a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 16.3V9.2Z"
+      fill={a ? "rgba(22, 119, 84, 0.14)" : "none"}
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinejoin="round" />
+    <path d="M8 17.8v-4.2a2 2 0 0 1 4 0v4.2"
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinecap="round" />
+  </svg>
+);
+const NavJournal = ({ a }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+    <path d="M3.2 4.8A1.8 1.8 0 0 1 5 3h3.6c.8 0 1.4.6 1.4 1.4v12.2c-.5-.5-1.2-.8-2-.8H5a1.8 1.8 0 0 1-1.8-1.8V4.8Z"
+      fill={a ? "rgba(22, 119, 84, 0.14)" : "none"}
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M16.8 4.8A1.8 1.8 0 0 0 15 3h-3.6c-.8 0-1.4.6-1.4 1.4v12.2c.5-.5 1.2-.8 2-.8H15a1.8 1.8 0 0 0 1.8-1.8V4.8Z"
+      fill={a ? "rgba(22, 119, 84, 0.14)" : "none"}
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.5" strokeLinejoin="round" />
+  </svg>
+);
+const NavHistory = ({ a }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+    <circle cx="10" cy="10" r="6.8"
+      fill={a ? "rgba(22, 119, 84, 0.14)" : "none"}
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" />
+    <path d="M10 6.2v4l2.6 1.6"
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const NavReflect = ({ a }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+    <path d="M10 2.5 11.7 8.3 17.5 10l-5.8 1.7L10 17.5l-1.7-5.8L2.5 10l5.8-1.7L10 2.5Z"
+      fill={a ? "rgba(22, 119, 84, 0.16)" : "none"}
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.5" strokeLinejoin="round" />
+    <circle cx="15.4" cy="4.6" r="1" fill={a ? "#167754" : "#6b7d72"} />
+  </svg>
+);
+const NavDigest = ({ a }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+    <rect x="3.2" y="4.2" width="13.6" height="12.6" rx="2.5"
+      fill={a ? "rgba(22, 119, 84, 0.14)" : "none"}
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.5" />
+    <path d="M6.8 2.8v2.6M13.2 2.8v2.6M6.2 9.2h7.6M6.2 12.6h4.8"
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+const NavQA = ({ a }) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+    <path d="M4 5.2A2.2 2.2 0 0 1 6.2 3h7.6A2.2 2.2 0 0 1 16 5.2v6.6a2.2 2.2 0 0 1-2.2 2.2H8.4L4.8 17v-3H6.2A2.2 2.2 0 0 1 4 11.8V5.2Z"
+      fill={a ? "rgba(22, 119, 84, 0.15)" : "none"}
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M8.5 7.2a1.6 1.6 0 1 1 2.2 1.5c-.5.2-.7.6-.7 1.1M10 11.6h.01"
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+const IconBook = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+    <path d="M2 3.5A1.5 1.5 0 0 1 3.5 2H7v11H3.5A1.5 1.5 0 0 1 2 11.5v-8ZM14 3.5A1.5 1.5 0 0 0 12.5 2H9v11h3.5a1.5 1.5 0 0 0 1.5-1.5v-8Z"
+      stroke="#167754" strokeWidth="1.2" strokeLinejoin="round"/>
+  </svg>
+);
+const IconSparkle = () => (
+  <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+    <path d="M7.5 1L9 5.5L13.5 7L9 8.5L7.5 13L6 8.5L1.5 7L6 5.5L7.5 1Z"
+      stroke="#ffffff" strokeWidth="1.1" strokeLinejoin="round" fill="rgba(255,255,255,0.2)"/>
+  </svg>
+);
+
+const SectionHeader = ({ icon, title, subtitle, action }) => (
+  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+      <span style={{ display: "flex", alignItems: "center", opacity: 0.9 }}>{icon}</span>
+      <div>
+        <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: 18, fontWeight: 600, color: "#1d3129", margin: 0, letterSpacing: "0.01em" }}>
+          {title}
+        </h2>
+        {subtitle && <p style={{ fontSize: 11.5, color: "#586b61", margin: "2px 0 0", letterSpacing: "0.02em" }}>{subtitle}</p>}
+      </div>
+    </div>
+    {action}
+  </div>
+);
+
+const SectionCard = ({ children, style = {} }) => (
+  <section style={{
+    position: "relative", overflow: "hidden", margin: "0 20px 18px", padding: "22px 20px",
+    borderRadius: 20, background: "#ffffff", border: "1px solid #e2e9df",
+    boxShadow: "0 4px 20px rgba(29, 49, 41, 0.04)", ...style,
+  }}>
+    <div style={{
+      position: "absolute", top: 0, left: "10%", right: "10%", height: 1,
+      background: "linear-gradient(90deg, transparent, rgba(22,119,84,0.35), transparent)",
+    }} />
+    {children}
+  </section>
+);
+
+export default function JournalStudio({ user }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const latestMoodStorageKey = `qalbsense_latest_mood_${user?.uid || "guest"}`;
+  const draftStorageKey = `qalbsense_journal_draft_${user?.uid || "guest"}`;
+
+  // Initialize mood + intensity from navigation state or localStorage
+  const getInitialMood = () => {
+    if (location.state?.selectedMood) {
+      return {
+        mood: location.state.selectedMood,
+        intensity: location.state.selectedIntensity || "Moderate",
+      };
+    }
+    try {
+      const saved = localStorage.getItem(latestMoodStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.mood) {
+          return { mood: parsed.mood, intensity: parsed.intensity || "Moderate" };
+        }
+      }
+    } catch { /* ignore */ }
+    return { mood: "", intensity: "Moderate" };
+  };
+
+  const initial = getInitialMood();
+  const [selectedMood, setSelectedMood] = useState(initial.mood);
+  const [selectedIntensity, setSelectedIntensity] = useState(initial.intensity);
+  const [showMoodPicker, setShowMoodPicker] = useState(!initial.mood);
+
+  const [journal, setJournal] = useState(() => {
+    try {
+      return localStorage.getItem(draftStorageKey) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [reflection, setReflection] = useState("");
+  const [reflectionMeta, setReflectionMeta] = useState(null);
+  const [reflectionFeedback, setReflectionFeedback] = useState(null);
+  const [reflectionModalOpen, setReflectionModalOpen] = useState(false);
+  const [closingDua, setClosingDua] = useState("");
+  const [duaSaved, setDuaSaved] = useState(false);
+  const [scopeNotice, setScopeNotice] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [savingJournal, setSavingJournal] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  // Voice Dictation (Web Speech API)
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef(null);
+  const speechSupported =
+    typeof window !== "undefined" &&
+    ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
+
+  const showToast = (msg, type = "emerald") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 2800);
+  };
+
+  useEffect(() => {
+    try {
+      if (journal) localStorage.setItem(draftStorageKey, journal);
+      else localStorage.removeItem(draftStorageKey);
+    } catch { /* ignore */ }
+  }, [journal, draftStorageKey]);
+
+  // Keep latest mood synced if changed directly inside JournalStudio
+  const handleSelectMoodPill = (moodLabel) => {
+    setSelectedMood(moodLabel);
+    setShowMoodPicker(false);
+    try {
+      localStorage.setItem(
+        latestMoodStorageKey,
+        JSON.stringify({ mood: moodLabel, intensity: selectedIntensity, timestamp: Date.now() })
+      );
+    } catch { /* ignore */ }
+  };
+
+  const handleToggleVoice = () => {
+    if (!speechSupported) {
+      showToast("Voice typing requires Chrome, Edge, or Safari", "amber");
+      return;
+    }
+    if (isListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+      return;
+    }
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const rec = new SpeechRec();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.continuous = true;
+    rec.onresult = (event) => {
+      let transcript = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) {
+          transcript += event.results[i][0].transcript + " ";
+        }
+      }
+      if (transcript.trim()) {
+        setJournal((prev) => (prev ? `${prev.trimEnd()} ${transcript.trim()}` : transcript.trim()));
+      }
+    };
+    rec.onerror = () => {
+      setIsListening(false);
+      showToast("Microphone permission denied or unavailable", "amber");
+    };
+    rec.onend = () => setIsListening(false);
+    recognitionRef.current = rec;
+    rec.start();
+    setIsListening(true);
+  };
+
+  const handleSaveJournal = async () => {
+    if (!user || !journal.trim()) return;
+    setSavingJournal(true);
+    try {
+      await addJournal(user.uid, journal);
+      setJournal("");
+      localStorage.removeItem(draftStorageKey);
+      showToast("Journal saved privately ✓");
+    } catch (e) {
+      console.error(e);
+      showToast("Could not save journal", "amber");
+    } finally {
+      setSavingJournal(false);
+    }
+  };
+
+  const handleReflection = async () => {
+    if (!user) return;
+    if (!journal.trim()) {
+      showToast("Please write a brief thought first", "amber");
+      return;
+    }
+    setLoading(true);
+    setReflection("");
+    setReflectionMeta(null);
+    setReflectionFeedback(null);
+    setDuaSaved(false);
+    setScopeNotice("");
+
+    try {
+      const result = await generateReflection({
+        mood: selectedMood || "Uncertain",
+        intensity: selectedIntensity,
+        journal,
+        userId: user.uid,
+      });
+
+      const isOutOfScope = Boolean(result?.outOfScope);
+      const reflectionText = result?.reflection || result?.text || "";
+
+      if (isOutOfScope) {
+        setScopeNotice(reflectionText || "Please keep your entry focused on your emotional or spiritual reflection.");
+        showToast("Please stay within emotional & spiritual reflection", "amber");
+        setLoading(false);
+        return;
+      }
+
+      if (!reflectionText) {
+        throw new Error("Empty reflection received");
+      }
+
+      setReflection(reflectionText);
+      setReflectionMeta(result);
+      setReflectionModalOpen(true);
+
+      try {
+        await addJournal(user.uid, journal, reflectionText);
+        const savedRef = await saveReflection(user.uid, {
+          text: reflectionText,
+          journalContent: journal,
+          mood: selectedMood || "Not specified",
+          verifiedAyah: result?.verifiedAyah || null,
+          verifiedSunnah: result?.verifiedSunnah || null,
+        });
+        if (savedRef?.id) {
+          setReflectionMeta((prev) => ({ ...(prev || {}), id: savedRef.id }));
+        }
+        setJournal("");
+        localStorage.removeItem(draftStorageKey);
+        showToast("Reflection received & saved ✦", "emerald");
+      } catch (saveErr) {
+        console.error("Failed to save reflection:", saveErr);
+        showToast("Reflection ready, but could not save to history", "amber");
+      }
+    } catch (e) {
+      console.error(e);
+      showToast("Could not generate reflection", "amber");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReflectionFeedback = async (value) => {
+    setReflectionFeedback(value);
+    if (reflectionMeta?.id) {
+      try {
+        await toggleReflectionFlag(reflectionMeta.id, "helpful", value === "helpful");
+      } catch { /* ignore */ }
+    }
+    showToast(value === "helpful" ? "JazākAllāhu khayran for your feedback" : "Thank you — we'll keep improving");
+  };
+
+  const handleSaveDua = async () => {
+    if (!user || !closingDua.trim()) return;
+    try {
+      await addJournal(user.uid, `🤲 Closing Du‘ā’: ${closingDua.trim()}`, "");
+      setDuaSaved(true);
+      setClosingDua("");
+      showToast("Personal Du‘ā’ saved to your journal 🤲");
+    } catch (e) {
+      console.error(e);
+      showToast("Could not save Du‘ā’", "amber");
+    }
+  };
+
+  const handleNewEntry = () => {
+    setReflection("");
+    setReflectionMeta(null);
+    setReflectionModalOpen(false);
+    setReflectionFeedback(null);
+    setClosingDua("");
+    setDuaSaved(false);
+    setJournal("");
+    setScopeNotice("");
+    navigate("/");
+  };
+
+  const activeMoodObj = MOOD_OPTIONS.find((m) => m.label === selectedMood);
+
+  return (
+    <>
+      <style>{JOURNAL_STYLES}</style>
+      <div className="qalb-root">
+        <div className="qalb-bg-pattern" />
+        <div className="qalb-glow" />
+
+        {toast && (
+          <div className={`qalb-toast ${toast.type === "amber" ? "qalb-toast-amber" : "qalb-toast-emerald"}`}>
+            <span style={{ fontSize: 13 }}>{toast.type === "amber" ? "🌙" : "✦"}</span>
+            {toast.msg}
+          </div>
+        )}
+
+        <div className="qalb-app">
+          {/* ── TOP BAR ── */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 20px 0" }}>
+            <a
+              href={getLandingUrl()}
+              style={{
+                fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase",
+                color: "#167754", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6,
+              }}
+            >
+              ← QalbSense Home
+            </a>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              {user?.email && (
+                <span style={{ fontSize: 11, color: "#718276", letterSpacing: "0.02em" }}>
+                  {user.email.split("@")[0]}
+                </span>
+              )}
+              <button
+                onClick={logout}
+                style={{
+                  background: "#ffffff", border: "1px solid #d5e0d5", borderRadius: 999,
+                  padding: "5px 12px", fontSize: 10.5, fontWeight: 600, letterSpacing: "0.06em",
+                  textTransform: "uppercase", color: "#586b61", cursor: "pointer",
+                }}
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
+
+          {/* ── HEADER ── */}
+          <header style={{ padding: "24px 20px 18px", textAlign: "center" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, marginBottom: 14 }}>
+              <div style={{ flex: 1, height: 1, background: "linear-gradient(90deg, transparent, rgba(22,119,84,0.28))" }} />
+              <svg width="24" height="24" viewBox="0 0 28 28">
+                <path d="M14 3C8.5 3 4 7.5 4 13s4.5 10 10 10c-3 0-5-2.5-5-5.5 0-4.5 3-7.5 5-8.5C11.5 8 9 9 7 11 8.5 5.5 11 3 14 3z" fill="#167754" opacity="0.9"/>
+                <circle cx="19" cy="6" r="1.5" fill="#a48a49" opacity="0.8"/>
+              </svg>
+              <div style={{ flex: 1, height: 1, background: "linear-gradient(90deg, rgba(22,119,84,0.28), transparent)" }} />
+            </div>
+            <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.24em", textTransform: "uppercase", color: "#167754", margin: "0 0 4px" }}>
+              Muhāsabah Studio
+            </p>
+            <h1 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: 28, fontWeight: 600, color: "#1d3129", margin: "0 0 6px" }}>
+              Write & Reflect
+            </h1>
+            <p style={{ fontSize: 13, color: "#586b61", margin: 0, lineHeight: 1.5 }}>
+              Pour your heart out privately, then receive Qur’ānic & Sunnah guidance.
+            </p>
+          </header>
+
+          {/* ── CURRENT MOOD CONTEXT BAR ── */}
+          <div style={{ margin: "0 20px 14px", padding: "12px 16px", borderRadius: 16, background: "#ffffff", border: "1px solid #e2e9df", boxShadow: "0 2px 10px rgba(29,49,41,0.03)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "#718276" }}>
+                  Heart State:
+                </span>
+                {activeMoodObj ? (
+                  <span style={{
+                    display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 11px",
+                    borderRadius: 999, background: "#eef6f0", border: "1px solid #bfdeca",
+                    color: "#167754", fontSize: 12, fontWeight: 600,
+                  }}>
+                    <span>{activeMoodObj.emoji}</span>
+                    <span>{activeMoodObj.label}</span>
+                    {selectedIntensity && <span style={{ opacity: 0.75, fontSize: 11 }}>· {selectedIntensity}</span>}
+                  </span>
+                ) : (
+                  <span style={{ fontSize: 12, color: "#718276", fontStyle: "italic" }}>Not selected yet</span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMoodPicker((s) => !s)}
+                style={{
+                  background: "transparent", border: "1px solid #d5e0d5", borderRadius: 999,
+                  padding: "4px 11px", fontSize: 11, fontWeight: 600, color: "#167754", cursor: "pointer",
+                }}
+              >
+                {showMoodPicker ? "Hide picker" : selectedMood ? "Change mood" : "+ Pick mood"}
+              </button>
+            </div>
+
+            {showMoodPicker && (
+              <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid #edf2eb" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {CORE_MOOD_STATES.map((core) => {
+                    const groupMoods = MOOD_OPTIONS.filter((m) => m.core === core.id);
+                    return (
+                      <div key={core.id}>
+                        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: core.color, marginBottom: 5 }}>
+                          {core.emoji} {core.label}
+                        </div>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                          {groupMoods.map((m) => {
+                            const active = selectedMood === m.label;
+                            return (
+                              <button
+                                key={m.label}
+                                type="button"
+                                onClick={() => handleSelectMoodPill(m.label)}
+                                style={{
+                                  display: "inline-flex", alignItems: "center", gap: 5,
+                                  padding: "5px 10px", borderRadius: 999,
+                                  background: active ? core.bg : "#f8fbf7",
+                                  border: `1px solid ${active ? core.border : "#e2e9df"}`,
+                                  color: active ? core.color : "#2f473a",
+                                  fontSize: 11.5, fontWeight: active ? 700 : 500, cursor: "pointer",
+                                }}
+                              >
+                                <span>{m.emoji}</span>
+                                <span>{m.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10 }}>
+                  <span style={{ fontSize: 10.5, color: "#718276", fontWeight: 600 }}>Intensity:</span>
+                  {INTENSITY_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => setSelectedIntensity(opt.label)}
+                      style={{
+                        padding: "3px 9px", borderRadius: 999, fontSize: 11, fontWeight: 600, cursor: "pointer",
+                        background: selectedIntensity === opt.label ? "#167754" : "#f4f7f2",
+                        color: selectedIntensity === opt.label ? "#ffffff" : "#4b6155",
+                        border: "1px solid transparent",
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── JOURNAL CARD ── */}
+          <SectionCard>
+            <SectionHeader
+              icon={<IconBook />}
+              title="Muhāsabah Journal"
+              subtitle={selectedMood ? `Guided reflection for feeling ${selectedMood.toLowerCase()}` : "Speak freely — only Allah & you"}
+              action={
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  {speechSupported && (
+                    <button
+                      type="button"
+                      onClick={handleToggleVoice}
+                      title={isListening ? "Stop voice typing" : "Dictate with your voice"}
+                      style={{
+                        display: "inline-flex", alignItems: "center", gap: 5,
+                        padding: "5px 10px", borderRadius: 999,
+                        background: isListening ? "#fdf2f0" : "#f2f7f3",
+                        border: `1px solid ${isListening ? "#e07b6b" : "#cfe0d3"}`,
+                        color: isListening ? "#b43225" : "#167754",
+                        fontSize: 11, fontWeight: 600, cursor: "pointer",
+                      }}
+                    >
+                      <span>{isListening ? "● Listening…" : "🎙 Speak"}</span>
+                    </button>
+                  )}
+                  <Link
+                    to="/history"
+                    state={{ initialTab: "journals" }}
+                    style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "#167754", textDecoration: "none", padding: "4px 2px" }}
+                  >
+                    History →
+                  </Link>
+                </div>
+              }
+            />
+
+            {selectedMood && JOURNAL_PROMPTS[selectedMood] && (
+              <div style={{ marginBottom: 12 }}>
+                <div style={{ fontSize: 10.5, fontWeight: 600, color: "#718276", marginBottom: 6, letterSpacing: "0.03em" }}>
+                  Gentle prompts for when you feel {selectedMood.toLowerCase()} (tap to insert):
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {JOURNAL_PROMPTS[selectedMood].map((prompt, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setJournal((prev) => (prev ? `${prev.trimEnd()}\n\n${prompt} ` : `${prompt} `))}
+                      style={{
+                        background: "#f4f8f3", border: "1px solid #d5e4d6", borderRadius: 999,
+                        padding: "5px 11px", fontSize: 11, color: "#1e4b36", cursor: "pointer", textAlign: "left",
+                      }}
+                    >
+                      + {prompt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <textarea
+              className="qalb-textarea"
+              placeholder={
+                selectedMood
+                  ? `What is on your heart while feeling ${selectedMood.toLowerCase()}? (Auto-saved locally as you type…)`
+                  : "Pour your heart out here… what is weighing on you, or what are you grateful for?"
+              }
+              value={journal}
+              onChange={(e) => setJournal(e.target.value)}
+            />
+
+            {scopeNotice && (
+              <div style={{ marginTop: 12, padding: "12px 14px", borderRadius: 12, background: "#fdf8ec", border: "1px solid #f0dfb5", color: "#7a5b14", fontSize: 12.5, lineHeight: 1.55 }}>
+                🌙 {scopeNotice}
+              </div>
+            )}
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, marginBottom: 14 }}>
+              <span style={{ fontSize: 11, color: "#718276" }}>
+                {journal.length > 0 ? `${journal.length} characters · Draft saved` : "Private to your account"}
+              </span>
+              {journal.length > 0 && (
+                <button
+                  onClick={() => { setJournal(""); localStorage.removeItem(draftStorageKey); }}
+                  style={{ background: "none", border: "none", fontSize: 11, color: "#718276", cursor: "pointer", padding: 0 }}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: "flex", gap: 10 }}>
+              <button
+                className="qalb-btn-secondary"
+                onClick={handleSaveJournal}
+                disabled={savingJournal || !journal.trim()}
+                style={{ flex: 1 }}
+              >
+                {savingJournal ? "Saving…" : "Save only"}
+              </button>
+              <button
+                className="qalb-btn-primary"
+                onClick={handleReflection}
+                disabled={loading}
+                style={{ flex: 2 }}
+              >
+                {loading ? (
+                  <>
+                    <div className="qalb-spinner" />
+                    <span>Reflecting…</span>
+                  </>
+                ) : (
+                  <>
+                    <IconSparkle />
+                    <span>Reflect</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </SectionCard>
+
+          {/* ── REOPEN REFLECTION PILL ── */}
+          {reflection && !reflectionModalOpen && (
+            <div style={{ margin: "0 20px 18px" }}>
+              <button
+                type="button"
+                onClick={() => setReflectionModalOpen(true)}
+                style={{
+                  width: "100%", padding: "14px 18px", borderRadius: 16,
+                  background: "linear-gradient(135deg, #167754, #0f523a)", color: "#ffffff",
+                  border: "none", fontSize: 13.5, fontWeight: 600, cursor: "pointer",
+                  display: "flex", alignItems: "center", justifyContent: "space-between",
+                  boxShadow: "0 6px 20px rgba(22, 119, 84, 0.25)",
+                }}
+              >
+                <span>✦ Open your reflection</span>
+                <span style={{ fontSize: 12, opacity: 0.9 }}>View ↗</span>
+              </button>
+            </div>
+          )}
+
+          {/* ── POP-OUT REFLECTION MODAL ── */}
+          {reflection && reflectionModalOpen && (
+            <div
+              onClick={() => setReflectionModalOpen(false)}
+              style={{
+                position: "fixed", inset: 0, zIndex: 9999,
+                background: "rgba(18, 36, 28, 0.56)", backdropFilter: "blur(6px)",
+                display: "flex", alignItems: "center", justifyContent: "center", padding: "16px",
+              }}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: "100%", maxWidth: 500, maxHeight: "88vh", overflowY: "auto",
+                  borderRadius: 24, background: "#ffffff", border: "1px solid #d7e3d8",
+                  boxShadow: "0 24px 60px rgba(15, 38, 28, 0.28)", padding: "20px 20px 24px",
+                  position: "relative",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid #edf2eb" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                    <div style={{ width: 32, height: 32, borderRadius: 10, background: "#eef6f0", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <span style={{ color: "#167754", fontSize: 15 }}>✦</span>
+                    </div>
+                    <div>
+                      <h3 style={{ margin: 0, fontFamily: "'Playfair Display', Georgia, serif", fontSize: 18, color: "#1d3129" }}>
+                        Your Reflection
+                      </h3>
+                      <p style={{ margin: 0, fontSize: 11, color: "#586b61" }}>
+                        Qur’ān & Sunnah guidance for your heart
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReflectionModalOpen(false)}
+                    aria-label="Close reflection"
+                    style={{
+                      width: 32, height: 32, borderRadius: 999,
+                      border: "1px solid #dce6dc", background: "#f7faf7", color: "#3d5247",
+                      fontSize: 16, fontWeight: 600, cursor: "pointer",
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <StructuredReflection
+                  text={reflection}
+                  verifiedAyah={reflectionMeta?.verifiedAyah}
+                  verifiedSunnah={reflectionMeta?.verifiedSunnah}
+                  structuredJson={reflectionMeta?.structuredJson}
+                />
+
+                <div style={{
+                  display: "flex", alignItems: "center", justifyContent: "space-between",
+                  flexWrap: "wrap", gap: 10, marginTop: 18, paddingTop: 14, borderTop: "1px solid #edf2eb",
+                }}>
+                  <span style={{ fontSize: 11.5, color: "#687b6f" }}>Was this reflection helpful?</span>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => handleReflectionFeedback("helpful")}
+                      style={{
+                        padding: "5px 12px", borderRadius: 999, fontSize: 11.5, fontWeight: 600, cursor: "pointer",
+                        background: reflectionFeedback === "helpful" ? "#167754" : "#f4f8f3",
+                        color: reflectionFeedback === "helpful" ? "#ffffff" : "#1e4b36",
+                        border: "1px solid #cfe0d3",
+                      }}
+                    >
+                      👍 Helpful
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReflectionFeedback("missed")}
+                      style={{
+                        padding: "5px 12px", borderRadius: 999, fontSize: 11.5, fontWeight: 600, cursor: "pointer",
+                        background: reflectionFeedback === "missed" ? "#8c6d23" : "#fdf8ec",
+                        color: reflectionFeedback === "missed" ? "#ffffff" : "#7a5b14",
+                        border: "1px solid #eed9a8",
+                      }}
+                    >
+                      👎 Missed the mark
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{
+                  marginTop: 14, padding: "14px", borderRadius: 14,
+                  background: "#f8fbf7", border: "1px solid #e1ebe0",
+                }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "#167754", marginBottom: 6 }}>
+                    🤲 Seal with a personal Du‘ā’
+                  </div>
+                  {duaSaved ? (
+                    <div style={{ fontSize: 12.5, color: "#167754", fontWeight: 600 }}>
+                      ✓ Saved to your Journal History. May Allah accept it.
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <input
+                        type="text"
+                        value={closingDua}
+                        onChange={(e) => setClosingDua(e.target.value)}
+                        placeholder="Yā Allah, grant me…"
+                        style={{
+                          flex: 1, padding: "8px 12px", borderRadius: 10,
+                          border: "1px solid #d2dfd3", fontSize: 12.5, background: "#ffffff", color: "#1d3129", outline: "none",
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSaveDua}
+                        disabled={!closingDua.trim()}
+                        style={{
+                          padding: "8px 14px", borderRadius: 10, border: "none",
+                          background: closingDua.trim() ? "#167754" : "#c5d6c7",
+                          color: "#ffffff", fontSize: 12, fontWeight: 600,
+                          cursor: closingDua.trim() ? "pointer" : "default",
+                        }}
+                      >
+                        Save Du‘ā’
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ marginTop: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                  <Link
+                    to="/reflection-history"
+                    style={{ fontSize: 11.5, fontWeight: 600, color: "#167754", textDecoration: "none" }}
+                  >
+                    All reflections →
+                  </Link>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => setReflectionModalOpen(false)}
+                      style={{
+                        background: "#f4f7f2", border: "1px solid #d5e0d5", borderRadius: 999,
+                        padding: "7px 14px", fontSize: 11.5, fontWeight: 600, color: "#3d5247", cursor: "pointer",
+                      }}
+                    >
+                      Minimize
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNewEntry}
+                      style={{
+                        background: "#167754", border: "none", borderRadius: 999,
+                        padding: "7px 14px", fontSize: 11.5, fontWeight: 600, color: "#ffffff", cursor: "pointer",
+                      }}
+                    >
+                      New Check-in
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ── BOTTOM NAV ── */}
+        <BottomNav />
+      </div>
+    </>
+  );
+}
+
+const JOURNAL_STYLES = `
+  @import url('https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: #f5f7f0; color: #1d3129; font-family: 'DM Sans', -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+  .qalb-root { min-height: 100vh; position: relative; background: #f5f7f0; overflow-x: hidden; padding-bottom: 100px; }
+  .qalb-bg-pattern { position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.04; background-image: radial-gradient(circle at 20% 20%, #167754 1px, transparent 1px), radial-gradient(circle at 80% 80%, #a48a49 1px, transparent 1px); background-size: 36px 36px; }
+  .qalb-glow { position: fixed; top: -15%; left: 50%; transform: translateX(-50%); width: 650px; height: 420px; background: radial-gradient(ellipse, rgba(22,119,84,0.08) 0%, transparent 70%); pointer-events: none; z-index: 0; }
+  .qalb-app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; }
+  .qalb-textarea { width: 100%; min-height: 180px; padding: 14px 16px; border-radius: 14px; background: #fafcf9; border: 1.5px solid #dce5dc; color: #1d3129; font-family: 'DM Sans', sans-serif; font-size: 14.5px; line-height: 1.7; resize: vertical; outline: none; transition: border-color 0.25s ease, box-shadow 0.25s ease; }
+  .qalb-textarea::placeholder { color: #8c9e93; }
+  .qalb-textarea:focus { border-color: #167754; background: #ffffff; box-shadow: 0 0 0 3px rgba(22,119,84,0.1); }
+  .qalb-btn-primary { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 13px 20px; border-radius: 14px; border: none; background: linear-gradient(135deg, #167754 0%, #125c41 100%); color: #ffffff; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0.03em; cursor: pointer; box-shadow: 0 4px 16px rgba(22,119,84,0.28); transition: all 0.25s ease; }
+  .qalb-btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(22,119,84,0.38); }
+  .qalb-btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+  .qalb-btn-secondary { display: flex; align-items: center; justify-content: center; padding: 13px 16px; border-radius: 14px; border: 1.5px solid #d5e0d5; background: #ffffff; color: #3d5247; font-family: 'DM Sans', sans-serif; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
+  .qalb-btn-secondary:hover:not(:disabled) { background: #f2f6f2; border-color: #167754; color: #167754; }
+  .qalb-btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+  .qalb-spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,0.35); border-top-color: #ffffff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .qalb-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 32px rgba(0,0,0,0.12); white-space: nowrap; }
+  .qalb-toast-emerald { background: #1d3129; border: 1px solid #167754; color: #ffffff; }
+  .qalb-toast-amber { background: #fdf8ec; border: 1px solid #c9aa5b; color: #7a5b14; }
+  .qalb-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; display: flex; justify-content: space-around; align-items: center; height: 68px; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(16px); border-top: 1px solid #e2e9df; padding: 0 8px max(8px, env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; }
+  .qalb-nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; font-size: 10.5px; font-weight: 600; color: #6b7d72; letter-spacing: 0.03em; padding: 6px 12px; border-radius: 12px; transition: color 0.2s; }
+  .qalb-nav-item.active { color: #167754; }
+`;

@@ -1,5 +1,5 @@
 // src/services/moodService.js
-import { collection, addDoc, getDocs, query, where } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, where, doc, updateDoc } from "firebase/firestore";
 import { db } from "./firebase.js";
 
 const moodCollection = collection(db, "moods");
@@ -15,6 +15,16 @@ export async function logMood(userId, mood, note = "") {
     return docRef.id;
   } catch (error) {
     console.error("Error logging mood:", error);
+    throw error;
+  }
+}
+
+export async function updateMoodNote(moodId, note) {
+  if (!moodId) return;
+  try {
+    await updateDoc(doc(db, "moods", moodId), { note });
+  } catch (error) {
+    console.error("Error updating mood intensity:", error);
     throw error;
   }
 }

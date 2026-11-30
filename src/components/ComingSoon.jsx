@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import BottomNav from "./BottomNav.jsx";
 
 /* ─────────────────────────────────────────
    NAV ICONS (MATCHING APP SHELL)
@@ -13,11 +14,13 @@ const NavHome = ({ a }) => (
       stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinecap="round" />
   </svg>
 );
-const NavMood = ({ a }) => (
+const NavHistory = ({ a }) => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-    <path d="M10 16.6s-5.8-3.5-6.8-7.3a3.7 3.7 0 0 1 6.8-3 3.7 3.7 0 0 1 6.8 3c-1 3.8-6.8 7.3-6.8 7.3Z"
-      fill={a ? "rgba(22, 119, 84, 0.16)" : "none"}
-      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinejoin="round" />
+    <circle cx="10" cy="10" r="6.8"
+      fill={a ? "rgba(22, 119, 84, 0.14)" : "none"}
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" />
+    <path d="M10 6.2v4l2.6 1.6"
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 const NavJournal = ({ a }) => (
@@ -491,24 +494,7 @@ export default function ComingSoon() {
         </div>
 
         {/* ── BOTTOM NAV ── */}
-        <nav className="qalb-nav">
-          {[
-            { to: "/",                   label: "Home",        Icon: NavHome    },
-            { to: "/mood-history",       label: "Mood",        Icon: NavMood    },
-            { to: "/journal-history",    label: "Journal",     Icon: NavJournal },
-            { to: "/reflection-history", label: "Reflect",     Icon: NavReflect },
-            { to: "/weekly-digest",      label: "Digest",      Icon: NavDigest  },
-            { to: "/coming-soon",        label: "Coming Soon", Icon: NavSoon    },
-          ].map(({ to, label, Icon }) => {
-            const active = location.pathname === to;
-            return (
-              <Link key={to} to={to} className={`qalb-nav-item${active ? " active" : ""}`}>
-                <div className="qalb-nav-icon-wrap"><Icon a={active} /></div>
-                <span className="qalb-nav-label">{label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        <BottomNav />
       </div>
     </>
   );

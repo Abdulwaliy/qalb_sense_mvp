@@ -118,3 +118,105 @@ export const fetchTafsir = async (verseKey) => {
   }
   return null;
 };
+
+async function fetchSunnahEndpoint(pathAndQuery) {
+  const configuredUrl = import.meta.env.VITE_API_URL;
+  const isLocalhost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+  const urls = configuredUrl
+    ? [`${configuredUrl}${pathAndQuery}`]
+    : isLocalhost
+    ? [`http://localhost:5000${pathAndQuery}`, `${REMOTE_API_URL}${pathAndQuery}`]
+    : [`${REMOTE_API_URL}${pathAndQuery}`];
+
+  for (const url of urls) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return await res.json();
+    } catch {
+      // Try next URL
+    }
+  }
+  return null;
+}
+
+export const fetchSunnahBrowse = async (book = "hisn", page = 1, limit = 10) => {
+  const q = `book=${encodeURIComponent(book)}&page=${encodeURIComponent(page)}&limit=${encodeURIComponent(limit)}`;
+  return fetchSunnahEndpoint(`/api/sunnah/browse?${q}`);
+};
+
+export const fetchSunnahHadith = async (book = "bukhari", number) => {
+  if (!number) return null;
+  const q = `book=${encodeURIComponent(book)}&number=${encodeURIComponent(number)}`;
+  return fetchSunnahEndpoint(`/api/sunnah/hadith?${q}`);
+};
+
+export const askSunnahQA = async (question, context = {}) => {
+  const configuredUrl = import.meta.env.VITE_API_URL;
+  const isLocalhost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+  const urls = configuredUrl
+    ? [`${configuredUrl}/api/sunnah-qa`]
+    : isLocalhost
+    ? ["http://localhost:5000/api/sunnah-qa", `${REMOTE_API_URL}/api/sunnah-qa`]
+    : [`${REMOTE_API_URL}/api/sunnah-qa`];
+
+  const payload = {
+    question,
+    moodContext: context.moodContext || "",
+    journalThemes: context.journalThemes || "",
+  };
+
+  let lastErr = null;
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) return data;
+      lastErr = new Error(data?.error || data?.details || `Server returned ${res.status}`);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error("Could not reach Sunnah Q&A server");
+};
+
+export const fetchSunnahSuggestions = async ({ recentMoods = [], journalThemes = "", refreshSeed = 0 } = {}) => {
+  const configuredUrl = import.meta.env.VITE_API_URL;
+  const isLocalhost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+  const urls = configuredUrl
+    ? [`${configuredUrl}/api/sunnah-qa/suggestions`]
+    : isLocalhost
+    ? ["http://localhost:5000/api/sunnah-qa/suggestions", `${REMOTE_API_URL}/api/sunnah-qa/suggestions`]
+    : [`${REMOTE_API_URL}/api/sunnah-qa/suggestions`];
+
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recentMoods, journalThemes, refreshSeed }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.suggestions) && data.suggestions.length > 0) {
+          return data.suggestions;
+        }
+      }
+    } catch {
+      // Try next URL
+    }
+  }
+  return null;
+};

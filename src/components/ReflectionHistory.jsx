@@ -6,6 +6,7 @@ import { getLandingUrl } from "../utils/domain.js";
 import StructuredReflection from "./StructuredReflection.jsx";
 import ReflectionModal from "./ReflectionModal.jsx";
 import TabAyahBanner from "./TabAyahBanner.jsx";
+import BottomNav from "./BottomNav.jsx";
 import { cleanMarkdownText, parseReflectionSections } from "../utils/parseReflection.js";
 
 /* ─────────────────────────────────────────
@@ -56,11 +57,13 @@ const NavHome = ({ a }) => (
       stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinecap="round" />
   </svg>
 );
-const NavMood = ({ a }) => (
+const NavHistory = ({ a }) => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-    <path d="M10 16.6s-5.8-3.5-6.8-7.3a3.7 3.7 0 0 1 6.8-3 3.7 3.7 0 0 1 6.8 3c-1 3.8-6.8 7.3-6.8 7.3Z"
-      fill={a ? "rgba(22, 119, 84, 0.16)" : "none"}
-      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinejoin="round" />
+    <circle cx="10" cy="10" r="6.8"
+      fill={a ? "rgba(22, 119, 84, 0.14)" : "none"}
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" />
+    <path d="M10 6.2v4l2.6 1.6"
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 const NavJournal = ({ a }) => (
@@ -90,14 +93,13 @@ const NavDigest = ({ a }) => (
       stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.5" strokeLinecap="round" />
   </svg>
 );
-const NavSoon = ({ a }) => (
+const NavQA = ({ a }) => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-    <rect x="4.5" y="8.8" width="11" height="8" rx="2.4"
-      fill={a ? "rgba(22, 119, 84, 0.16)" : "none"}
-      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" />
-    <path d="M7 8.8V6.7a3 3 0 0 1 6 0v2.1"
-      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.55" strokeLinecap="round" />
-    <circle cx="10" cy="12.8" r="1.1" fill={a ? "#167754" : "#6b7d72"} />
+    <path d="M4 5.2A2.2 2.2 0 0 1 6.2 3h7.6A2.2 2.2 0 0 1 16 5.2v6.6a2.2 2.2 0 0 1-2.2 2.2H8.4L4.8 17v-3H6.2A2.2 2.2 0 0 1 4 11.8V5.2Z"
+      fill={a ? "rgba(22, 119, 84, 0.15)" : "none"}
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M8.5 7.2a1.6 1.6 0 1 1 2.2 1.5c-.5.2-.7.6-.7 1.1M10 11.6h.01"
+      stroke={a ? "#167754" : "#6b7d72"} strokeWidth="1.5" strokeLinecap="round" />
   </svg>
 );
 
@@ -449,7 +451,7 @@ export default function ReflectionHistory({ user }) {
               <p className="qalb-empty-sub">
                 Write a journal entry and press Reflect — your inner wisdom will appear here.
               </p>
-              <Link to="/" className="qalb-empty-btn">Begin reflecting</Link>
+              <Link to="/journal" className="qalb-empty-btn">Begin reflecting</Link>
             </div>
           )}
 
@@ -471,7 +473,7 @@ export default function ReflectionHistory({ user }) {
                   Reflection Overview
                 </span>
                 <Link
-                  to="/"
+                  to="/journal"
                   style={{
                     fontSize: 11,
                     fontWeight: 700,
@@ -626,24 +628,7 @@ export default function ReflectionHistory({ user }) {
         />
 
         {/* ── BOTTOM NAV ── */}
-        <nav className="qalb-nav">
-          {[
-            { to: "/",                   label: "Home",    Icon: NavHome    },
-            { to: "/mood-history",       label: "Mood",    Icon: NavMood    },
-            { to: "/journal-history",    label: "Journal", Icon: NavJournal },
-            { to: "/reflection-history", label: "Reflect", Icon: NavReflect },
-            { to: "/weekly-digest",      label: "Digest",  Icon: NavDigest  },
-            { to: "/coming-soon",        label: "Coming Soon", Icon: NavSoon    },
-          ].map(({ to, label, Icon }) => {
-            const active = location.pathname === to;
-            return (
-              <Link key={to} to={to} className={`qalb-nav-item${active ? " active" : ""}`}>
-                <div className="qalb-nav-icon-wrap"><Icon a={active} /></div>
-                <span className="qalb-nav-label">{label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        <BottomNav />
       </div>
     </>
   );

@@ -359,3 +359,203 @@ export function matchVerifiedSunnah(mood = "neutral", reflectionText = "", journ
 
   return matched || candidates[0] || null;
 }
+
+/* ─────────────────────────────────────────
+   SUNNAHSOURCE LIVE API INTEGRATION
+───────────────────────────────────────── */
+const SUNNAH_API_BASE = () =>
+  (process.env.SUNNAH_API_BASE || "https://sunnahsource.org/hadithapis/api/").replace(/\/?$/, "/");
+
+export const SUNNAH_COLLECTIONS = {
+  bukhari: {
+    slug: "bukhari",
+    name: "Sahih al-Bukhari",
+    arabicName: "صحيح البخاري",
+    tagline: "Authentic Prophetic Traditions",
+    envKey: "SUNNAH_KEY_BUKHARI",
+  },
+  muslim: {
+    slug: "muslim",
+    name: "Sahih Muslim",
+    arabicName: "صحيح مسلم",
+    tagline: "Authentic Prophetic Traditions",
+    envKey: "SUNNAH_KEY_MUSLIM",
+  },
+  hisn: {
+    slug: "hisn",
+    name: "Hisn al-Muslim",
+    arabicName: "حصن المسلم",
+    tagline: "Fortress of the Muslim · Daily Du‘ā’s",
+    envKey: "SUNNAH_KEY_HISN",
+  },
+  virtues: {
+    slug: "virtues",
+    name: "Virtues of the Qur'an",
+    arabicName: "فضائل الآيات والسور",
+    tagline: "Special Virtues of Chapters & Verses",
+    envKey: "SUNNAH_KEY_VIRTUES",
+  },
+  qudsi40: {
+    slug: "qudsi40",
+    name: "Forty Hadith Qudsi",
+    arabicName: "الحديث القدسي",
+    tagline: "Sacred Sayings of Allah",
+    envKey: "SUNNAH_KEY_QUDSI40",
+  },
+  shamail: {
+    slug: "shamail",
+    name: "Ash-Shama'il Al-Muhammadiyah",
+    arabicName: "الشمائل المحمدية",
+    tagline: "Noble Character of the Prophet ﷺ",
+    envKey: "SUNNAH_KEY_SHAMAIL",
+  },
+};
+
+const hadithCache = new Map();
+const pageCache = new Map();
+
+function normalizeSunnahItem(raw, fallbackBookSlug = "") {
+  if (!raw) return null;
+  return {
+    id: raw.id,
+    bookSlug: raw.bookSlug || fallbackBookSlug,
+    hadithNumber: String(raw.hadithNumber || ""),
+    arabic: raw.arabic?.hadith || "",
+    arabicHeading: raw.arabic?.heading || "",
+    translation: raw.english?.hadith || "",
+    englishHeading: raw.english?.heading || "",
+    narrator: raw.english?.narrator || "",
+    chapterNumber: raw.chapter?.number || "",
+    chapterEnglish: raw.chapter?.english || "",
+    chapterArabic: raw.chapter?.arabic || "",
+    source: raw.sunnahRef || `${SUNNAH_COLLECTIONS[fallbackBookSlug]?.name || fallbackBookSlug} ${raw.hadithNumber || ""}`.trim(),
+    inBookRef: raw.inBookRef || "",
+    grading: raw.grading || "",
+    verified: true,
+  };
+}
+
+export function getConfiguredCollections() {
+  return Object.values(SUNNAH_COLLECTIONS).map((col) => ({
+    slug: col.slug,
+    name: col.name,
+    arabicName: col.arabicName,
+    tagline: col.tagline,
+    configured: Boolean(process.env[col.envKey]),
+  }));
+}
+
+export async function fetchHadithByRef(bookSlug, number) {
+  const col = SUNNAH_COLLECTIONS[bookSlug];
+  if (!col) return null;
+  const apiKey = process.env[col.envKey];
+  if (!apiKey) return null;
+
+  const cacheKey = `${bookSlug}:${number}`;
+  if (hadithCache.has(cacheKey)) {
+    return hadithCache.get(cacheKey);
+  }
+
+  const url = `${SUNNAH_API_BASE()}?book=${encodeURIComponent(bookSlug)}&number=${encodeURIComponent(number)}`;
+  const res = await fetch(url, {
+    headers: { "X-API-Key": apiKey },
+    signal: AbortSignal.timeout(6500),
+  });
+
+  if (!res.ok) {
+    throw new Error(`SunnahSource returned ${res.status} for ${cacheKey}`);
+  }
+
+  const data = await res.json();
+  const raw = data?.hadith || data?.hadiths?.[0];
+  const normalized = normalizeSunnahItem(raw, bookSlug);
+  if (normalized) {
+    hadithCache.set(cacheKey, normalized);
+  }
+  return normalized;
+}
+
+export async function fetchHadithsPage(bookSlug = "hisn", page = 1, limit = 10) {
+  const col = SUNNAH_COLLECTIONS[bookSlug];
+  if (!col) throw new Error(`Unknown collection: ${bookSlug}`);
+  const apiKey = process.env[col.envKey];
+  if (!apiKey) throw new Error(`API key not configured for ${bookSlug}`);
+
+  const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 50);
+  const safePage = Math.max(Number(page) || 1, 1);
+  const cacheKey = `${bookSlug}:p${safePage}:l${safeLimit}`;
+  if (pageCache.has(cacheKey)) {
+    return pageCache.get(cacheKey);
+  }
+
+  const url = `${SUNNAH_API_BASE()}?book=${encodeURIComponent(bookSlug)}&page=${safePage}&limit=${safeLimit}`;
+  const res = await fetch(url, {
+    headers: { "X-API-Key": apiKey },
+    signal: AbortSignal.timeout(7000),
+  });
+
+  if (!res.ok) {
+    throw new Error(`SunnahSource returned ${res.status} for ${bookSlug} page ${safePage}`);
+  }
+
+  const data = await res.json();
+  const payload = {
+    book: data?.book || { slug: col.slug, name: col.name, arabicName: col.arabicName },
+    page: data?.page || safePage,
+    perPage: data?.perPage || safeLimit,
+    total: data?.total || 0,
+    hadiths: (data?.hadiths || []).map((h) => normalizeSunnahItem(h, bookSlug)).filter(Boolean),
+  };
+  pageCache.set(cacheKey, payload);
+  return payload;
+}
+
+/**
+ * Enriches a curated Sunnah match with live verified data from SunnahSource
+ * when the matched Hadith belongs to one of the configured collections.
+ */
+export async function verifySunnahEntry(entry) {
+  if (!entry) return null;
+
+  // Check primary id (e.g. "bukhari-6369" or "muslim-918")
+  let bookSlug = "";
+  let number = "";
+  const idMatch = String(entry.id || "").match(/^(bukhari|muslim|hisn|virtues|qudsi40|shamail)-(\d+)$/);
+  if (idMatch) {
+    bookSlug = idMatch[1];
+    number = idMatch[2];
+  } else {
+    const src = String(entry.source || "");
+    const bukhariMatch = src.match(/Sahih al-Bukhari\s+(\d+)/i);
+    const muslimMatch = src.match(/Sahih Muslim\s+(\d+)/i);
+    if (bukhariMatch) {
+      bookSlug = "bukhari";
+      number = bukhariMatch[1];
+    } else if (muslimMatch) {
+      bookSlug = "muslim";
+      number = muslimMatch[1];
+    }
+  }
+
+  if (!bookSlug || !number) {
+    return { ...entry, verified: false };
+  }
+
+  try {
+    const live = await fetchHadithByRef(bookSlug, number);
+    if (!live) return { ...entry, verified: false };
+    return {
+      ...entry,
+      arabic: live.arabic || entry.arabic,
+      narrator: live.narrator || "",
+      chapterEnglish: live.chapterEnglish || "",
+      inBookRef: live.inBookRef || "",
+      bookSlug: live.bookSlug,
+      hadithNumber: live.hadithNumber,
+      verified: true,
+    };
+  } catch (err) {
+    console.warn("⚠️ SunnahSource verification fallback:", err.message);
+    return { ...entry, verified: false };
+  }
+}
