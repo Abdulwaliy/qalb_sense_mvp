@@ -3,6 +3,7 @@ import { db } from "./firebase.js";
 import { getUserMoods } from "./moodService.js";
 import { getUserReflections } from "./reflectionService.js";
 import { getPublishedBlogs, getUserBlogReads } from "./blogService.js";
+import { encryptText, decryptText, isEncryptedValue } from "../utils/crypto.js";
 
 const REMOTE_API_URL = "https://qalb-sense-mvp.onrender.com";
 
@@ -142,7 +143,19 @@ export async function getCachedWeeklyDigest(userId) {
   try {
     const weekKey = getCurrentWeekKey();
     const snap = await getDoc(doc(db, "weeklyDigests", `${userId}_${weekKey}`));
-    return snap.exists() ? snap.data() : null;
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    const summary = data.summary ? await decryptText(data.summary, userId) : "";
+    let topMoods = data.topMoods || [];
+    if (typeof data.encryptedTopMoods === "string" && isEncryptedValue(data.encryptedTopMoods)) {
+      try {
+        const decMoods = await decryptText(data.encryptedTopMoods, userId);
+        if (decMoods && !decMoods.startsWith("🔒")) {
+          topMoods = JSON.parse(decMoods);
+        }
+      } catch { /* fallback */ }
+    }
+    return { ...data, summary, topMoods };
   } catch (err) {
     console.warn("Could not load cached weekly digest:", err.message);
     return null;
@@ -174,7 +187,28 @@ export async function generateWeeklyDigest(userId) {
     }
 
     const data = await res.json();
-    const payload = {
+    const encSummary = await encryptText(data.summary, userId);
+    const encTopMoods = await encryptText(JSON.stringify(context.topMoods || []), userId);
+    const firestorePayload = {
+      userId,
+      weekKey: context.weekKey,
+      summary: encSummary,
+      encryptedTopMoods: encTopMoods,
+      encrypted: isEncryptedValue(encSummary),
+      stats: context.stats,
+      readThisWeek: context.readThisWeek,
+      recommendedBlog: data.recommendedBlog || context.recommendedBlogs[0] || null,
+      retrievalMode: data.retrievalMode || "semantic-vector",
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      await setDoc(doc(db, "weeklyDigests", `${userId}_${context.weekKey}`), firestorePayload, { merge: true });
+    } catch (saveErr) {
+      console.warn("Could not cache weekly digest:", saveErr.message);
+    }
+
+    return {
       userId,
       weekKey: context.weekKey,
       summary: data.summary,
@@ -183,16 +217,7 @@ export async function generateWeeklyDigest(userId) {
       readThisWeek: context.readThisWeek,
       recommendedBlog: data.recommendedBlog || context.recommendedBlogs[0] || null,
       retrievalMode: data.retrievalMode || "semantic-vector",
-      updatedAt: serverTimestamp(),
     };
-
-    try {
-      await setDoc(doc(db, "weeklyDigests", `${userId}_${context.weekKey}`), payload, { merge: true });
-    } catch (saveErr) {
-      console.warn("Could not cache weekly digest:", saveErr.message);
-    }
-
-    return payload;
   } finally {
     clearTimeout(timer);
   }

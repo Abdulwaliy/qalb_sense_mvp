@@ -8,6 +8,7 @@ import { MOOD_META_MAP, CORE_MOOD_STATES } from "../constants/moods.js";
 import ReflectionModal from "./ReflectionModal.jsx";
 import TabAyahBanner from "./TabAyahBanner.jsx";
 import BottomNav from "./BottomNav.jsx";
+import SanctuaryLock from "./SanctuaryLock.jsx";
 
 /* ─────────────────────────────────────────
    CONFIG & HELPERS
@@ -382,6 +383,7 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
   const [moods, setMoods] = useState([]);
   const [journals, setJournals] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Mood filters
   const [moodFilter, setMoodFilter] = useState("All");
@@ -417,7 +419,7 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
         setLoading(false);
       }
     })();
-  }, [user]);
+  }, [user, reloadKey]);
 
   /* Timeframe-scoped collections */
   const scopedMoods = useMemo(
@@ -781,6 +783,7 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
           ═══════════════════════════════════════ */}
           {!loading && activeTab === "journals" && (
             <>
+              <SanctuaryLock user={user} onUnlocked={() => setReloadKey((k) => k + 1)} />
               {scopedJournals.length > 0 && (
                 <div style={{
                   position: "relative", overflow: "hidden", margin: "4px 20px 14px", padding: "18px 18px 16px",

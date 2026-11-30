@@ -168,7 +168,7 @@ export default function Dashboard({ user }) {
 
   const [selectedCore, setSelectedCore]       = useState(null);
   const [selectedMood, setSelectedMood]       = useState(null);
-  const [selectedIntensity, setSelectedIntensity] = useState("Moderate");
+  const [selectedIntensity, setSelectedIntensity] = useState("");
   const draftKey = `qalbsense_journal_draft_${user?.uid || "guest"}`;
   const [journalContent, setJournalContent]   = useState(() => {
     try { return localStorage.getItem(`qalbsense_journal_draft_${user?.uid || "guest"}`) || ""; } catch { return ""; }
@@ -287,32 +287,27 @@ export default function Dashboard({ user }) {
     }
   };
 
-  const handleMoodSelect = async (mood) => {
-    try {
-      const id = await logMood(user.uid, mood.label, selectedIntensity);
-      setLastLoggedMoodId(id);
-      setSelectedMood(mood.label);
-      persistLatestMood(mood.label, selectedIntensity);
-      showToast(`Mood logged: ${mood.label}`);
-    } catch (err) {
-      console.error(err);
-      showToast("Failed to log mood");
-    }
+  const handleMoodSelect = (mood) => {
+    setSelectedMood(mood.label);
+    setSelectedIntensity("");
+    setLastLoggedMoodId(null);
   };
 
   const handleIntensitySelect = async (intensityLabel) => {
     setSelectedIntensity(intensityLabel);
-    if (selectedMood) {
-      persistLatestMood(selectedMood, intensityLabel);
-    }
-    if (lastLoggedMoodId && selectedMood) {
-      try {
-        await updateMoodNote(lastLoggedMoodId, intensityLabel);
-        showToast(`Saved: ${selectedMood} · ${intensityLabel}`);
-      } catch (err) {
-        console.error(err);
-        showToast("Could not update intensity");
+    if (!selectedMood) return;
+    persistLatestMood(selectedMood, intensityLabel);
+    try {
+      if (lastLoggedMoodId) {
+        await updateMoodNote(lastLoggedMoodId, intensityLabel, user.uid);
+      } else {
+        const id = await logMood(user.uid, selectedMood, intensityLabel);
+        setLastLoggedMoodId(id);
       }
+      showToast(`Saved: ${selectedMood} · ${intensityLabel}`);
+    } catch (err) {
+      console.error(err);
+      showToast("Failed to save mood check-in");
     }
   };
 

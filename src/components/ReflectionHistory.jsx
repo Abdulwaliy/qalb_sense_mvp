@@ -7,6 +7,7 @@ import StructuredReflection from "./StructuredReflection.jsx";
 import ReflectionModal from "./ReflectionModal.jsx";
 import TabAyahBanner from "./TabAyahBanner.jsx";
 import BottomNav from "./BottomNav.jsx";
+import SanctuaryLock from "./SanctuaryLock.jsx";
 import { cleanMarkdownText, parseReflectionSections } from "../utils/parseReflection.js";
 
 /* ─────────────────────────────────────────
@@ -299,6 +300,7 @@ export default function ReflectionHistory({ user }) {
   const location = useLocation();
   const [reflections, setReflections] = useState([]);
   const [loading, setLoading]         = useState(true);
+  const [reloadKey, setReloadKey]     = useState(0);
   const [filter, setFilter]           = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeModalItem, setActiveModalItem] = useState(null);
@@ -317,7 +319,7 @@ export default function ReflectionHistory({ user }) {
         setLoading(false);
       }
     })();
-  }, [user]);
+  }, [user, reloadKey]);
 
   const handleToggleBookmark = async (item) => {
     const next = !item.bookmarked;
@@ -430,6 +432,10 @@ export default function ReflectionHistory({ user }) {
               />
             )}
           </header>
+
+          {!loading && (
+            <SanctuaryLock user={user} onUnlocked={() => setReloadKey((k) => k + 1)} />
+          )}
 
           {/* ── LOADING ── */}
           {loading && (

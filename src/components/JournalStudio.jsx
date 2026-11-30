@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { addJournal } from "../services/journalService.js";
+import { logMood, updateMoodNote } from "../services/moodService.js";
 import { saveReflection, toggleReflectionFlag } from "../services/reflectionService.js";
 import { generateReflection } from "../services/aiService.js";
 import { logout } from "../services/authService.js";
@@ -7,6 +8,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getLandingUrl } from "../utils/domain.js";
 import StructuredReflection from "./StructuredReflection.jsx";
 import BottomNav from "./BottomNav.jsx";
+import SanctuaryLock from "./SanctuaryLock.jsx";
 import {
   MOOD_OPTIONS,
   CORE_MOOD_STATES,
@@ -182,16 +184,41 @@ export default function JournalStudio({ user }) {
     } catch { /* ignore */ }
   }, [journal, draftStorageKey]);
 
-  // Keep latest mood synced if changed directly inside JournalStudio
+  // Keep latest mood synced & saved to Firestore when changed inside JournalStudio
+  const [lastLoggedMoodId, setLastLoggedMoodId] = useState(null);
+
   const handleSelectMoodPill = (moodLabel) => {
     setSelectedMood(moodLabel);
+    setSelectedIntensity("");
+    setLastLoggedMoodId(null);
+    // Keep mood picker open so user picks intensity before saving
+  };
+
+  const handleSelectIntensity = async (intensityLabel) => {
+    setSelectedIntensity(intensityLabel);
+    if (!selectedMood) return;
     setShowMoodPicker(false);
     try {
       localStorage.setItem(
         latestMoodStorageKey,
-        JSON.stringify({ mood: moodLabel, intensity: selectedIntensity, timestamp: Date.now() })
+        JSON.stringify({ mood: selectedMood, intensity: intensityLabel, timestamp: Date.now() })
       );
     } catch { /* ignore */ }
+
+    if (user?.uid) {
+      try {
+        if (lastLoggedMoodId) {
+          await updateMoodNote(lastLoggedMoodId, intensityLabel, user.uid);
+        } else {
+          const id = await logMood(user.uid, selectedMood, intensityLabel);
+          setLastLoggedMoodId(id);
+        }
+        showToast(`Saved: ${selectedMood} · ${intensityLabel}`);
+      } catch (err) {
+        console.error(err);
+        showToast("Could not save mood to history", "amber");
+      }
+    }
   };
 
   const handleToggleVoice = () => {
@@ -415,6 +442,9 @@ export default function JournalStudio({ user }) {
             </p>
           </header>
 
+          {/* ── CLIENT-SIDE ENCRYPTION LOCK / SETUP ── */}
+          <SanctuaryLock user={user} />
+
           {/* ── CURRENT MOOD CONTEXT BAR ── */}
           <div style={{ margin: "0 20px 14px", padding: "12px 16px", borderRadius: 16, background: "#ffffff", border: "1px solid #e2e9df", boxShadow: "0 2px 10px rgba(29,49,41,0.03)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
@@ -486,12 +516,14 @@ export default function JournalStudio({ user }) {
                   })}
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10 }}>
-                  <span style={{ fontSize: 10.5, color: "#718276", fontWeight: 600 }}>Intensity:</span>
+                  <span style={{ fontSize: 10.5, color: selectedMood && !selectedIntensity ? "#167754" : "#718276", fontWeight: 700 }}>
+                    {selectedMood && !selectedIntensity ? "Pick intensity to save:" : "Intensity:"}
+                  </span>
                   {INTENSITY_OPTIONS.map((opt) => (
                     <button
                       key={opt.label}
                       type="button"
-                      onClick={() => setSelectedIntensity(opt.label)}
+                      onClick={() => handleSelectIntensity(opt.label)}
                       style={{
                         padding: "3px 9px", borderRadius: 999, fontSize: 11, fontWeight: 600, cursor: "pointer",
                         background: selectedIntensity === opt.label ? "#167754" : "#f4f7f2",

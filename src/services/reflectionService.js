@@ -1,4 +1,5 @@
 import { db } from "./firebase.js";
+import { encryptText, decryptText, isEncryptedValue } from "../utils/crypto.js";
 import {
   collection,
   addDoc,
@@ -12,16 +13,20 @@ import {
 /* ---------------- SAVE REFLECTION ---------------- */
 export const saveReflection = async (userId, data) => {
   try {
-    console.log("🔥 Saving reflection for:", userId);
-
     const refCollection = collection(db, "reflections");
     const now = new Date();
+    const rawText = data.text || "";
+    const rawJournal = data.journalContent || data.journal || "";
+    const encText = await encryptText(rawText, userId);
+    const encJournal = rawJournal ? await encryptText(rawJournal, userId) : "";
+    const encMood = data.mood ? await encryptText(data.mood, userId) : "";
 
     const docRef = await addDoc(refCollection, {
       userId,
-      text: data.text,
-      journalContent: data.journalContent || data.journal || "",
-      mood: data.mood || "",
+      text: encText,
+      journalContent: encJournal,
+      encrypted: isEncryptedValue(encText),
+      mood: encMood,
       verifiedAyah: data.verifiedAyah || null,
       verifiedSunnah: data.verifiedSunnah || null,
       bookmarked: false,
@@ -29,8 +34,6 @@ export const saveReflection = async (userId, data) => {
       createdAt: now,
       timestamp: now,
     });
-
-    console.log("✅ Reflection saved with ID:", docRef.id);
 
     return docRef;
   } catch (err) {
@@ -62,10 +65,26 @@ export const getUserReflections = async (userId) => {
 
     const snapshot = await getDocs(q);
 
-    const reflections = snapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data()
-    }));
+    const reflections = await Promise.all(
+      snapshot.docs.map(async (d) => {
+        const data = d.data();
+        const rawText = data.text || "";
+        const rawJournal = data.journalContent || data.journal || "";
+        const hasEncryptedPayload =
+          isEncryptedValue(rawText) || isEncryptedValue(rawJournal);
+        const text = await decryptText(rawText, userId);
+        const journalContent = rawJournal ? await decryptText(rawJournal, userId) : "";
+        const mood = data.mood ? await decryptText(data.mood, userId) : "";
+        return {
+          id: d.id,
+          ...data,
+          text,
+          journalContent,
+          mood,
+          hasEncryptedPayload,
+        };
+      })
+    );
 
     // Sort safely by createdAt or timestamp (handles Firestore + JS Date)
     return reflections.sort((a, b) => {

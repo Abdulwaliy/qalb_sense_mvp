@@ -1,14 +1,18 @@
 import { collection, addDoc, getDocs, query, where } from "firebase/firestore";
 import { db } from "./firebase.js";
+import { encryptText, decryptText, isEncryptedValue } from "../utils/crypto.js";
 
 const journalCollectionRef = collection(db, "journals"); // just once
 
 export async function addJournal(userId, content, reflection = "") {
   try {
-    const docRef = await addDoc(journalCollectionRef, { // ✅ no extra (db, "journals")
-      userId,   // ✅ use correct variable name
-      content,  // same name as your component state
-      reflection,
+    const encContent = await encryptText(content, userId);
+    const encReflection = reflection ? await encryptText(reflection, userId) : "";
+    const docRef = await addDoc(journalCollectionRef, {
+      userId,
+      content: encContent,
+      reflection: encReflection,
+      encrypted: isEncryptedValue(encContent),
       timestamp: new Date(),
     });
     return docRef.id;
@@ -21,11 +25,28 @@ export async function addJournal(userId, content, reflection = "") {
 export async function getUserJournals(userId) {
   try {
     const q = query(
-      journalCollectionRef,         // ✅ use the ref directly
+      journalCollectionRef,
       where("userId", "==", userId)
     );
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    return Promise.all(
+      snapshot.docs.map(async (d) => {
+        const data = d.data();
+        const rawContent = data.content || "";
+        const rawReflection = data.reflection || "";
+        const isLocked =
+          isEncryptedValue(rawContent) || isEncryptedValue(rawReflection);
+        const content = await decryptText(rawContent, userId);
+        const reflection = rawReflection ? await decryptText(rawReflection, userId) : "";
+        return {
+          id: d.id,
+          ...data,
+          content,
+          reflection,
+          hasEncryptedPayload: isLocked,
+        };
+      })
+    );
   } catch (error) {
     console.error("Error fetching journals:", error);
     throw error;
