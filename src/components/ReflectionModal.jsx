@@ -16,22 +16,11 @@ export default function ReflectionModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    const prevPaddingRight = document.body.style.paddingRight;
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-
-    document.body.style.overflow = "hidden";
-    if (scrollbarWidth > 0) {
-      document.body.style.paddingRight = `${scrollbarWidth}px`;
-    }
-
     const onKeyDown = (e) => {
       if (e.key === "Escape") onCloseRef.current?.();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
-      document.body.style.paddingRight = prevPaddingRight;
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [isOpen]);
@@ -50,18 +39,17 @@ export default function ReflectionModal({
         position: "fixed",
         inset: 0,
         zIndex: 120,
-        background: "rgba(17, 33, 23, 0.48)",
-        backdropFilter: "blur(6px)",
+        background: "rgba(17, 33, 23, 0.54)",
+        overscrollBehavior: "contain",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         padding: "20px 16px",
-        animation: "qalbModalFade 0.2s ease both",
+        animation: "qalbModalFade 0.16s ease-out both",
       }}
     >
       <style>{`
         @keyframes qalbModalFade { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes qalbModalPop  { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
       `}</style>
       <div
         onClick={(e) => e.stopPropagation()}
@@ -76,7 +64,6 @@ export default function ReflectionModal({
           background: "#ffffff",
           boxShadow: "0 24px 70px rgba(17, 33, 23, 0.25)",
           overflow: "hidden",
-          animation: "qalbModalPop 0.25s cubic-bezier(0.22, 1, 0.36, 1) both",
         }}
       >
         {/* Top accent */}
