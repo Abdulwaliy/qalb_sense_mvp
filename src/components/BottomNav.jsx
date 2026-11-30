@@ -85,10 +85,9 @@ export default function BottomNav() {
           align-items: center;
           gap: 2px;
           padding: 8px max(8px, calc((100% - 620px) / 2)) max(12px, env(safe-area-inset-bottom));
-          background: rgba(245, 247, 240, 0.96);
+          background: rgba(245, 247, 240, 0.98);
           border-top: 1px solid #dce5da;
           box-shadow: 0 -4px 20px rgba(17, 33, 23, 0.04);
-          backdrop-filter: blur(16px);
           z-index: 50;
         }
         .qalb-unav-item {

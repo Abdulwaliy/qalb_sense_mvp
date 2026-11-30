@@ -502,6 +502,7 @@ export default function Dashboard({ user }) {
           position: fixed; inset: 0; pointer-events: none; opacity: 0.028;
           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cg fill='none' stroke='%23167754' stroke-width='0.9'%3E%3Cpolygon points='40,4 47,18 62,18 51,27 55,42 40,33 25,42 29,27 18,18 33,18'/%3E%3Crect x='10' y='10' width='60' height='60' transform='rotate(45 40 40)'/%3E%3Ccircle cx='40' cy='40' r='25'/%3E%3C/g%3E%3C/svg%3E");
           background-size: 80px 80px;
+          will-change: transform;
         }
 
         .qalb-glow {
@@ -509,6 +510,7 @@ export default function Dashboard({ user }) {
           width: 700px; height: 380px;
           background: radial-gradient(ellipse, rgba(22, 119, 84, 0.08) 0%, transparent 70%);
           pointer-events: none;
+          will-change: transform;
         }
 
         .qalb-app { max-width: 480px; margin: 0 auto; padding: 0 0 100px; position: relative; z-index: 1; }
@@ -555,7 +557,7 @@ export default function Dashboard({ user }) {
         .qalb-reflection-star { position: absolute; top: 12px; right: 14px; color: #a48a49; font-size: 14px; opacity: 0.8; }
 
         /* Bottom Nav */
-        .qalb-nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 2px; padding: 8px max(8px, calc((100% - 620px) / 2)) 14px; background: rgba(245,247,240,0.96); border-top: 1px solid #dce5da; box-shadow: 0 -4px 20px rgba(17,33,23,0.04); backdrop-filter: blur(16px); z-index: 50; }
+        .qalb-nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 2px; padding: 8px max(8px, calc((100% - 620px) / 2)) 14px; background: rgba(245,247,240,0.98); border-top: 1px solid #dce5da; box-shadow: 0 -4px 20px rgba(17,33,23,0.04); z-index: 50; }
         .qalb-nav-item { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; padding: 4px 2px; border-radius: 12px; text-decoration: none; transition: all 0.2s; }
         .qalb-nav-icon-wrap { width: 38px; height: 34px; border-radius: 12px; display: flex; align-items: center; justify-content: center; border: 1px solid transparent; transition: background 0.2s, border-color 0.2s; }
         .qalb-nav-item:hover .qalb-nav-icon-wrap { background: rgba(22,119,84,0.06); }

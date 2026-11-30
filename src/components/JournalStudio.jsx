@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { addJournal } from "../services/journalService.js";
 import { logMood, updateMoodNote } from "../services/moodService.js";
 import { saveReflection, toggleReflectionFlag } from "../services/reflectionService.js";
@@ -680,12 +681,12 @@ export default function JournalStudio({ user }) {
           )}
 
           {/* ── POP-OUT REFLECTION MODAL ── */}
-          {reflection && reflectionModalOpen && (
+          {reflection && reflectionModalOpen && createPortal(
             <div
               onClick={() => setReflectionModalOpen(false)}
               style={{
                 position: "fixed", inset: 0, zIndex: 9999,
-                background: "rgba(18, 36, 28, 0.56)", backdropFilter: "blur(6px)",
+                background: "rgba(18, 36, 28, 0.54)", overscrollBehavior: "contain",
                 display: "flex", alignItems: "center", justifyContent: "center", padding: "16px",
               }}
             >
@@ -838,7 +839,8 @@ export default function JournalStudio({ user }) {
                   </div>
                 </div>
               </div>
-            </div>
+            </div>,
+            document.body
           )}
         </div>
 
@@ -854,8 +856,8 @@ const JOURNAL_STYLES = `
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; padding: 0; background: #f5f7f0; color: #1d3129; font-family: 'DM Sans', -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
   .qalb-root { min-height: 100vh; position: relative; background: #f5f7f0; overflow-x: hidden; padding-bottom: 100px; }
-  .qalb-bg-pattern { position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.04; background-image: radial-gradient(circle at 20% 20%, #167754 1px, transparent 1px), radial-gradient(circle at 80% 80%, #a48a49 1px, transparent 1px); background-size: 36px 36px; }
-  .qalb-glow { position: fixed; top: -15%; left: 50%; transform: translateX(-50%); width: 650px; height: 420px; background: radial-gradient(ellipse, rgba(22,119,84,0.08) 0%, transparent 70%); pointer-events: none; z-index: 0; }
+  .qalb-bg-pattern { position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.04; background-image: radial-gradient(circle at 20% 20%, #167754 1px, transparent 1px), radial-gradient(circle at 80% 80%, #a48a49 1px, transparent 1px); background-size: 36px 36px; will-change: transform; }
+  .qalb-glow { position: fixed; top: -15%; left: 50%; transform: translateX(-50%); width: 650px; height: 420px; background: radial-gradient(ellipse, rgba(22,119,84,0.08) 0%, transparent 70%); pointer-events: none; z-index: 0; will-change: transform; }
   .qalb-app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; }
   .qalb-textarea { width: 100%; min-height: 180px; padding: 14px 16px; border-radius: 14px; background: #fafcf9; border: 1.5px solid #dce5dc; color: #1d3129; font-family: 'DM Sans', sans-serif; font-size: 14.5px; line-height: 1.7; resize: vertical; outline: none; transition: border-color 0.25s ease, box-shadow 0.25s ease; }
   .qalb-textarea::placeholder { color: #8c9e93; }
@@ -871,7 +873,7 @@ const JOURNAL_STYLES = `
   .qalb-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 32px rgba(0,0,0,0.12); white-space: nowrap; }
   .qalb-toast-emerald { background: #1d3129; border: 1px solid #167754; color: #ffffff; }
   .qalb-toast-amber { background: #fdf8ec; border: 1px solid #c9aa5b; color: #7a5b14; }
-  .qalb-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; display: flex; justify-content: space-around; align-items: center; height: 68px; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(16px); border-top: 1px solid #e2e9df; padding: 0 8px max(8px, env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; }
+  .qalb-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; display: flex; justify-content: space-around; align-items: center; height: 68px; background: rgba(255, 255, 255, 0.98); border-top: 1px solid #e2e9df; padding: 0 8px max(8px, env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; }
   .qalb-nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; font-size: 10.5px; font-weight: 600; color: #6b7d72; letter-spacing: 0.03em; padding: 6px 12px; border-radius: 12px; transition: color 0.2s; }
   .qalb-nav-item.active { color: #167754; }
 `;

@@ -919,7 +919,7 @@ const HISTORY_STYLES = `
   .qalb-h-title { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 600; color: #1d3129; margin: 0 0 6px; }
   .qalb-h-subtitle { font-size: 13px; color: #586b61; margin: 0; }
 
-  .qalb-sticky-bar { position: sticky; top: 0; z-index: 20; padding: 10px 20px 12px; background: rgba(245, 247, 240, 0.92); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(215, 226, 214, 0.55); margin-bottom: 12px; }
+  .qalb-sticky-bar { position: sticky; top: 0; z-index: 20; padding: 10px 20px 12px; background: rgba(245, 247, 240, 0.98); border-bottom: 1px solid rgba(215, 226, 214, 0.55); margin-bottom: 12px; }
   .qalb-segmented { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: #e8efe7; border: 1px solid #d7e2d6; }
   .qalb-seg-btn { padding: 9px 8px; border-radius: 11px; border: none; background: transparent; color: #586b61; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
   .qalb-seg-btn.active { background: #ffffff; color: #167754; font-weight: 700; box-shadow: 0 2px 8px rgba(29,49,41,0.08); }
@@ -1002,7 +1002,7 @@ const HISTORY_STYLES = `
   .qalb-empty-sub { font-size: 13.5px; color: #586b61; margin: 0 0 8px; max-width: 280px; line-height: 1.6; }
   .qalb-empty-btn { padding: 11px 22px; border-radius: 12px; background: linear-gradient(135deg, #167754, #125c41); color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 700; box-shadow: 0 4px 16px rgba(22,119,84,0.25); }
 
-  .qalb-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; display: flex; justify-content: space-around; align-items: center; height: 68px; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(16px); border-top: 1px solid #e2e9df; padding: 0 8px max(8px, env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; }
+  .qalb-nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; display: flex; justify-content: space-around; align-items: center; height: 68px; background: rgba(255, 255, 255, 0.98); border-top: 1px solid #e2e9df; padding: 0 8px max(8px, env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; }
   .qalb-nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; font-size: 10.5px; font-weight: 600; color: #6b7d72; letter-spacing: 0.03em; padding: 6px 12px; border-radius: 12px; transition: color 0.2s; }
   .qalb-nav-item.active { color: #167754; }
 `;

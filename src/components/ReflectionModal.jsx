@@ -1,5 +1,44 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import StructuredReflection from "./StructuredReflection.jsx";
+
+const MODAL_STYLES = `
+  @keyframes qalb-modal-fadein {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes qalb-modal-slideup {
+    from { opacity: 0; transform: translateY(28px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0)   scale(1); }
+  }
+  .qalb-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: rgba(10, 24, 16, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 16px;
+    overscroll-behavior: contain;
+    animation: qalb-modal-fadein 0.18s ease both;
+    will-change: opacity;
+  }
+  .qalb-modal-card {
+    width: 100%;
+    max-width: 620px;
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    border-radius: 22px;
+    border: 1px solid rgba(213, 226, 211, 0.9);
+    background: rgba(255, 255, 255, 0.98);
+    box-shadow: 0 8px 40px rgba(17, 33, 23, 0.14);
+    overflow: hidden;
+    animation: qalb-modal-slideup 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+`;
 
 export default function ReflectionModal({
   isOpen,
@@ -29,42 +68,19 @@ export default function ReflectionModal({
 
   const isJournalOnly = !text && Boolean(journalContent);
 
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Full reflection"
-      onClick={onClose}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 120,
-        background: "rgba(17, 33, 23, 0.54)",
-        overscrollBehavior: "contain",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "20px 16px",
-        animation: "qalbModalFade 0.16s ease-out both",
-      }}
-    >
-      <style>{`
-        @keyframes qalbModalFade { from { opacity: 0; } to { opacity: 1; } }
-      `}</style>
+  return createPortal(
+    <>
+      <style>{MODAL_STYLES}</style>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Full reflection"
+        className="qalb-modal-overlay"
+        onClick={onClose}
+      >
+      <div
+        className="qalb-modal-card"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: "100%",
-          maxWidth: 620,
-          maxHeight: "86vh",
-          display: "flex",
-          flexDirection: "column",
-          borderRadius: 22,
-          border: "1px solid #d5e2d3",
-          background: "#ffffff",
-          boxShadow: "0 24px 70px rgba(17, 33, 23, 0.25)",
-          overflow: "hidden",
-        }}
       >
         {/* Top accent */}
         <div style={{ height: 3, background: "linear-gradient(90deg, #167754, #a48a49, #167754)" }} />
@@ -184,6 +200,8 @@ export default function ReflectionModal({
           )}
         </div>
       </div>
-    </div>
+      </div>
+    </>,
+    document.body
   );
 }
