@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import AppPreviewShowcase from "./AppPreviewShowcase.jsx";
 import "./LandingPage.css";
@@ -13,55 +14,80 @@ function BrandMark() {
   );
 }
 
-function FeatureIcon({ type }) {
-  if (type === "mood") {
-    return (
-      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <circle cx="16" cy="16" r="11.5" />
-        <path d="M11.5 18.5c1.1 1.7 2.6 2.5 4.5 2.5s3.4-.8 4.5-2.5M12 13h.1m7.8 0h.1" />
-      </svg>
-    );
-  }
-  if (type === "journal") {
-    return (
-      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <path d="M9 5.5h11l4 4v17H9v-21Z" />
-        <path d="M19.5 5.5v5h4.5M13 15h7m-7 4h7m-7 4h4" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <path d="M16 4.5 19 12l7.5-2.8-2.8 7.5 7.8 3-7.8 3 2.8 7.5L19 27.4 16 35l-3-7.6-7.5 2.8 2.8-7.5-7.8-3 7.8-3-2.8-7.5 7.5 2.8 3-7.5Z" transform="translate(0 -3.5)" />
-      <circle cx="16" cy="16" r="4" />
-    </svg>
-  );
-}
-
 const PSYCHOLOGY_TERMS = [
-  { ar: "القلب", en: "Al-Qalb", sub: "The Spiritual Heart", top: "2.2%", left: "2.5%", deg: "-2deg", type: "emerald" },
-  { ar: "السكينة", en: "As-Sakīnah", sub: "Divine Tranquility", top: "7%", right: "2.5%", deg: "3deg", type: "gold" },
-  { ar: "المحاسبة", en: "Al-Muḥāsabah", sub: "Mindful Self-Reckoning", top: "13.5%", left: "2.5%", deg: "1deg" },
-  { ar: "التزكية", en: "At-Tazkiyah", sub: "Soul Purification", top: "19%", right: "2.5%", deg: "-3deg", type: "emerald" },
-  { ar: "الفطرة", en: "Al-Fiṭrah", sub: "Primordial Pure State", top: "24.5%", left: "2.5%", deg: "-1deg", type: "gold" },
-  { ar: "المراقبة", en: "Al-Murāqabah", sub: "Constant Divine Presence", top: "30.5%", right: "2.5%", deg: "2deg" },
-  { ar: "التفكر", en: "At-Tafakkur", sub: "Deep Reflection", top: "35.5%", left: "2.5%", deg: "-2deg", type: "emerald" },
-  { ar: "التدبر", en: "At-Tadabbur", sub: "Sacred Contemplation", top: "41%", left: "2.5%", deg: "2deg", type: "gold" },
-  { ar: "الاطمئنان", en: "Iṭmi’nān", sub: "Deep Inner Serenity", top: "45.5%", right: "2.5%", deg: "2deg", type: "gold" },
-  { ar: "البصيرة", en: "Al-Baṣīrah", sub: "Spiritual Inner Sight", top: "50.5%", left: "2.5%", deg: "-1deg" },
-  { ar: "الروح والعقل", en: "Ar-Rūḥ wal-‘Aql", sub: "Spirit & Intellect", top: "63.5%", right: "2.5%", deg: "3deg", type: "emerald" },
-  { ar: "الإخلاص", en: "Al-Ikhlāṣ", sub: "Purity of Intention", top: "67.5%", left: "2.5%", deg: "-2deg", type: "gold" },
-  { ar: "التوكل", en: "At-Tawakkul", sub: "Sacred Reliance on Allah", top: "72%", right: "2.5%", deg: "1deg" },
-  { ar: "الصبر والشكر", en: "Ṣabr & Shukr", sub: "Patience & Gratitude", top: "76.5%", left: "2.5%", deg: "-2deg", type: "emerald" },
-  { ar: "الرضا", en: "Ar-Riḍā", sub: "Divine Contentment", top: "80.5%", right: "2.5%", deg: "2deg", type: "gold" },
-  { ar: "الاستقامة", en: "Al-Istiqāmah", sub: "Steadfast Consistency", top: "94.5%", left: "2.5%", deg: "1deg" },
-  { ar: "سلام القلب", en: "Salām al-Qalb", sub: "Peace of the Heart", top: "95.5%", right: "2.5%", deg: "-2deg", type: "emerald" },
+  // 1. Hero (#home) open zones (above Check-In shoulder & quiet pocket right of trust line / left of Ayah card)
+  { ar: "القلب", en: "Al-Qalb", sub: "The Spiritual Heart", top: "1.48%", left: "50%", deg: "-2deg", type: "emerald" },
+  { ar: "السكينة", en: "As-Sakīnah", sub: "Divine Tranquility", top: "11.75%", left: "38.5%", deg: "2.5deg", type: "gold" },
+  // 2. Why Sincere Hearts Feel Exhausted (#why) heading corners
+  { ar: "الفطرة", en: "Al-Fiṭrah", sub: "Primordial Pure State", top: "36.8%", left: "2%", deg: "-2deg", type: "gold" },
+  { ar: "المراقبة", en: "Al-Murāqabah", sub: "Constant Divine Presence", top: "37.6%", right: "2%", deg: "2deg" },
+  // 3. Our Approach (#approach) heading corners
+  { ar: "التزكية", en: "At-Tazkiyah", sub: "Soul Purification", top: "51.5%", left: "2%", deg: "-2deg", type: "emerald" },
+  { ar: "المحاسبة", en: "Al-Muḥāsabah", sub: "Mindful Self-Reckoning", top: "52.4%", right: "2%", deg: "2deg" },
+  // 4. Privacy & Amanah (#privacy) heading corners
+  { ar: "الإخلاص", en: "Al-Ikhlāṣ", sub: "Purity of Intention", top: "71.6%", left: "2%", deg: "-2deg", type: "gold" },
+  { ar: "التوكل", en: "At-Tawakkul", sub: "Sacred Reliance on Allah", top: "72.4%", right: "2%", deg: "2deg", type: "emerald" },
+];
+
+const APPROACH_CONTRAST = [
+  {
+    mainstream: "Often centres on self-optimization, productivity, and personal achievement.",
+    qalbsense: "Encourages sincere Muḥāsabah (self-accountability), humility, and reflection.",
+  },
+  {
+    mainstream: "Rarely makes room for revelation and one’s relationship with Allah.",
+    qalbsense: "Helps you navigate anxiety, guilt, and spiritual struggles while remaining mindful of Allah’s mercy.",
+  },
+  {
+    mainstream: "Relies on generic affirmations and broad self-help principles.",
+    qalbsense: "Draws religious guidance from the Qur’an, recognised Tafsir, and authenticated Hadith.",
+  },
+  {
+    mainstream: "May prioritise engagement and monetisation over meaningful, private reflection.",
+    qalbsense: "Designed with privacy and confidentiality at its core, treating your reflections as an Amānah (trust).",
+  },
+];
+
+const HEART_CARDS = [
+  {
+    struggleTag: "Struggling with Worship",
+    struggleTitle: "“I pray, but I long for deeper connection.”",
+    struggleText:
+      "Fajr feels difficult, your mind wanders in salah, and you miss the sweetness of closeness to Allah.",
+    cureTag: "Heart Check-In",
+    cureTitle: "Meet Allah where you are.",
+    cureText:
+      "Name what weighs on your heart, then explore a relevant Qur’anic Ayah and Tafsir before prayer.",
+  },
+  {
+    struggleTag: "Spiritual Guilt",
+    struggleTitle: "“I always feel I’m falling short.”",
+    struggleText:
+      "Regret and self-blame can turn sincere repentance into anxiety, making it difficult to move forward with hope.",
+    cureTag: "Gentle Muḥāsabah",
+    cureTitle: "Reflect honestly, without shame.",
+    cureText:
+      "Express your thoughts through voice or text and cultivate small, meaningful Sunnah practices.",
+  },
+  {
+    struggleTag: "Unheard Emotions",
+    struggleTitle: "“I want my faith and feelings understood together.”",
+    struggleText:
+      "You want space to express your struggles without separating your emotional wellbeing from your relationship with Allah.",
+    cureTag: "Qur’an & Authentic Sunnah",
+    cureTitle: "Emotional reflection rooted in revelation.",
+    cureText:
+      "Explore your emotions and spiritual concerns through guidance grounded in the Qur’an, Tafsir, and authentic Sunnah.",
+  },
 ];
 
 function LandingPage() {
+  const [whyMode, setWhyMode] = useState("struggle");
+  const isCure = whyMode === "cure";
+
   return (
     <main className="landing-page">
-      {/* ── STILL BACKGROUND SCATTER OF ISLAMIC PSYCHOLOGY TERMS ── */}
+      {/* ── SUBTLE BACKGROUND ISLAMIC PSYCHOLOGY TERMS ── */}
       <div className="landing-bg-terms" aria-hidden="true">
         {PSYCHOLOGY_TERMS.map((term, i) => (
           <div
@@ -98,49 +124,41 @@ function LandingPage() {
         </Link>
       </header>
 
-      {/* ── HERO ── */}
+      {/* ── 1. HERO ── */}
       <section className="landing-hero" id="home">
         <div className="landing-hero-copy">
           <div className="landing-eyebrow">
-            <span /> Islamic Personal Development & Tazkiyat an-Nafs
+            <span /> Islamic Heart &amp; Emotional Wellness
           </div>
           <h1>
-            Heal the heart.<br />
-            Align the soul.<br />
-            Grow with <em>prophetic purpose.</em>
+            When your heart feels heavy,<br />
+            <em>and you wish you were closer to Allah.</em>
           </h1>
-          <p style={{
-            margin: "16px 0 0",
-            fontSize: 15,
-            fontWeight: 700,
-            color: "#0d5f3f",
-            letterSpacing: "-0.01em",
-          }}>
-            Sense your heart. Learn <em>Tazkiyah</em>. Return to Allah.
-            <span style={{ display: "block", fontSize: 13.5, fontWeight: 500, color: "#384e40", marginTop: 3 }}>
-              Grounded in revelation. Dedicated to healing the heart.
-            </span>
-          </p>
-          <p className="landing-hero-description">
-            The modern world overstimulates the mind while starving the soul. QalbSense
-            is your daily sanctuary for <strong>Muhāsabah</strong> (mindful self-reckoning),
-            emotional awareness, and <strong>Tafakkur</strong> (sacred reflection)—grounded
-            in classical Islamic psychology (<em>Tazkiyat an-Nafs</em>) according to the
-            Quran and Sunnah.
-          </p>
+          <div className="landing-hero-description">
+            <p>
+              You care deeply about your dīn, but some days, salah feels rushed, worship feels
+              difficult, and you find yourself wishing you could do more. You want to reconnect
+              with Allah, but sometimes you don’t know where to begin.
+            </p>
+            <p>
+              <strong>QalbSense</strong> offers a quiet, private space to pause, put your feelings
+              into words, and reflect on what weighs on your heart. Journal through text or voice,
+              explore your emotions, and find gentle guidance rooted in the Qur’an and authentic Sunnah.
+            </p>
+          </div>
           <div className="landing-hero-actions">
             <Link className="landing-button landing-button-primary" to="/waitlist">
               Join the Waitlist <span aria-hidden="true">→</span>
             </Link>
-            <a className="landing-text-link" href="#experience">Explore Our Method ↓</a>
+            <a className="landing-text-link" href="#preview">See Inside the App ↓</a>
           </div>
           <p className="landing-privacy-note">
-            An Amanah of privacy. No noise. Strictly rooted in Quran & Sunnah.
+            End-to-end encrypted · Zero ads · Strictly rooted in Qur’an &amp; Sunnah
           </p>
         </div>
 
-        {/* ── HERO VISUAL MOCKUP ── */}
-        <div className="landing-hero-art" aria-label="A preview of the QalbSense daily Muhasabah check-in">
+        {/* ── HERO APP SNAPSHOT ── */}
+        <div className="landing-hero-art" aria-label="Snapshot of the QalbSense daily check-in">
           <div className="landing-art-halo" />
           <div className="landing-art-spark landing-art-spark-one">✳</div>
           <div className="landing-art-spark landing-art-spark-two">✦</div>
@@ -156,30 +174,30 @@ function LandingPage() {
           <div className="landing-checkin-card">
             <div className="landing-checkin-top">
               <span className="landing-mini-mark"><BrandMark /></span>
-              <span>DAILY MUHĀSABAH · مُحَاسَبَة</span>
+              <span>STATE OF YOUR HEART</span>
               <span className="landing-checkin-dots" aria-hidden="true">···</span>
             </div>
             <div className="landing-checkin-greeting">
-              <span>Morning Check-in · الصباح</span>
-              <h2>How is the state of<br />your Qalb today?</h2>
+              <span>Bismillah · Assalamu Alaykum</span>
+              <h2>How is your qalb<br />today?</h2>
             </div>
             <div className="landing-mood-row" aria-hidden="true">
-              <span><i>🌿</i><small>Al-Basṭ</small></span>
-              <span className="landing-mood-selected"><i>🕊️</i><small>Sakīnah</small></span>
-              <span><i>🌊</i><small>Al-Qalaq</small></span>
-              <span><i>🌧️</i><small>Al-Qabḍ</small></span>
+              <span><i>🌿</i><small>Uplifted</small></span>
+              <span><i>🕊️</i><small>Grounded</small></span>
+              <span className="landing-mood-selected"><i>🌧️</i><small>Heavy</small></span>
+              <span><i>🕯️</i><small>Depleted</small></span>
             </div>
             <div className="landing-checkin-divider" />
             <div className="landing-note-preview">
               <span className="landing-note-icon">🎙️</span>
               <span>
-                <strong>Muḥāsabah · Write or Speak</strong>
-                <small>Guided prompts & closing Du‘ā’…</small>
+                <strong>Muhāsabah Studio · Speak or Write</strong>
+                <small>Guided prompts &amp; seal with Du‘ā’…</small>
               </span>
               <span className="landing-note-arrow">↗</span>
             </div>
             <div className="landing-checkin-footer">
-              <span>✓ Verified Qur’an · ▶ Audio · Tafsir</span>
+              <span>✓ Verified Qur’ān · ▶ Listen · Read Tafsir</span>
               <span className="landing-footer-spark">✦</span>
             </div>
           </div>
@@ -187,302 +205,187 @@ function LandingPage() {
           <div className="landing-verse-card">
             <span className="landing-verse-ornament" aria-hidden="true">۞</span>
             <span>
-              “Surely in the remembrance of Allah<br />
-              do hearts find comfort.”
+              “Surely in the remembrance of Allah do hearts find comfort.”
             </span>
             <small>Surah Ar-Ra’d 13:28</small>
           </div>
         </div>
-
-        <a className="landing-scroll-cue" href="#experience"><span /> Scroll to explore</a>
       </section>
 
-      {/* ── THE NEED FOR ISLAMIC REFLECTION (THE DILEMMA) ── */}
-      <section className="landing-features landing-need" id="need-for-reflection">
-        <div className="landing-section-heading">
-          <span className="landing-section-kicker">The Lost Sunnah of Muhāsabah</span>
-          <h2>Modern self-help feeds the ego.<br /><em>Islamic psychology purifies the heart.</em></h2>
-          <p>
-            Modern personal development focuses on worldly productivity, self-reliance, and algorithmic hustle—often
-            leaving the soul fractured and spiritually depleted. True wellness begins within the <strong>Qalb</strong>.
-            Sayyiduna Umar ibn al-Khattab (<span lang="ar" dir="rtl">رضي الله عنه</span>) counseled: <em>“Hold yourselves to account before you are held to account,
-            and weigh your deeds before they are weighed for you.”</em> QalbSense revives this prophetic discipline,
-            guiding the modern Muslim from the chaos of the ego (<em>Nafs</em>) to the serenity of divine contentment (<em>Rida</em>).
-          </p>
-        </div>
-      </section>
-
-      {/* ── THE THREE PILLARS OF TAZKIYAH ── */}
-      <section className="landing-features" id="experience">
-        <div className="landing-section-heading">
-          <span className="landing-section-kicker">The Three Pillars of Tazkiyah</span>
-          <h2>A holistic sanctuary for <em>the heart and soul.</em></h2>
-        </div>
-        <div className="landing-feature-grid">
-          <article className="landing-feature-card">
-            <span className="landing-feature-icon"><FeatureIcon type="journal" /></span>
-            <span className="landing-feature-number">01 / <span lang="ar" dir="rtl">المحاسبة</span> · MUHĀSABAH</span>
-            <h3>Pour Out Your Burdens with Sincerity (Ikhlāṣ)</h3>
-            <p>
-              Write or speak hands-free with mood-aware <em>Muḥāsabah</em> prompts, auto-saved drafts, and a closing personal Du‘ā’—a quiet, unjudged space before your Lord.
-            </p>
-            <span className="landing-feature-decoration" aria-hidden="true">☼</span>
-          </article>
-
-          <article className="landing-feature-card">
-            <span className="landing-feature-icon"><FeatureIcon type="mood" /></span>
-            <span className="landing-feature-number">02 / <span lang="ar" dir="rtl">فهم النفس</span> · FAHM AN-NAFS</span>
-            <h3>Witness the Shifting Tides of Your Heart</h3>
-            <p>
-              Name your inner state across 20 nuanced Islamic psychology emotions—from <em>Qabḍ</em>, <em>Waswās</em>, and <em>Nadam</em> to <em>Sakīnah</em>—calibrated by intensity and tracked over time.
-            </p>
-            <span className="landing-feature-decoration" aria-hidden="true">⌁</span>
-          </article>
-
-          <article className="landing-feature-card">
-            <span className="landing-feature-icon"><FeatureIcon type="reflection" /></span>
-            <span className="landing-feature-number">03 / <span lang="ar" dir="rtl">التفكر</span> · AT-TAFAKKUR</span>
-            <h3>Grounded Reflections from Qur’an & Sunnah</h3>
-            <p>
-              Receive 5-part <em>Tazkiyah</em> reflections paired with verified Qur’anic Ayat, recitation audio, Tafsir Ibn Kathir, and trackable Sunnah action steps (<em>‘Amal</em>).
-            </p>
-            <span className="landing-feature-decoration" aria-hidden="true">✧</span>
-          </article>
-        </div>
-      </section>
-
-      {/* ── INTERACTIVE APP PREVIEW (AHMAD'S SANCTUARY) ── */}
+      {/* ── 2. INSIDE THE APP (SNAPSHOT + SUMMARY) ── */}
       <AppPreviewShowcase />
 
-      {/* ── SACRED INTENTION AYAH BANNER ── */}
-      <section className="landing-intention">
-        <span className="landing-intention-symbol" aria-hidden="true">۞</span>
-        <p style={{ fontFamily: "'Playfair Display', serif", fontSize: "clamp(20px, 3vw, 28px)", marginBottom: 8, direction: "rtl" }}>
-          قَدْ أَفْلَحَ مَن زَكَّاهَا ۝ وَقَدْ خَابَ مَن دَسَّاهَا
-        </p>
-        <p style={{ fontStyle: "italic", maxWidth: 680, margin: "0 auto 8px" }}>
-          “He has succeeded who purifies the soul, and he has failed who corrupts it.”
-        </p>
-        <span className="landing-intention-reference">Surah Ash-Shams 91:9–10</span>
-        <span className="landing-intention-note">The eternal divine blueprint for human development.</span>
-      </section>
-
-      {/* ── OUR APPROACH (THE PROPHETIC RHYTHM) ── */}
-      <section className="landing-how" id="approach">
-        <div className="landing-how-copy">
-          <span className="landing-section-kicker">The Prophetic Rhythm</span>
-          <h2>Gentle consistency, <em>not spiritual burnout.</em></h2>
-          <p>
-            Islam honors human limits. The Prophet Muhammad ﷺ taught: <em>“The most beloved of deeds to Allah are those that are consistent, even if they are few.”</em> QalbSense replaces guilt-driven productivity streaks with compassionate, lifelong spiritual calibration.
-          </p>
-          <Link className="landing-text-link landing-how-link" to="/waitlist">
-            Join the Waitlist <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-
-        <div className="landing-steps">
-          <article className="landing-step">
-            <span className="landing-step-number">01</span>
-            <div>
-              <h3>Waqfah (<span lang="ar" dir="rtl">وقفة</span> · The Mindful Pause)</h3>
-              <p>Step away from the relentless digital noise. Recite Bismillah, breathe, and bring your heart into the present presence of Allah (<em>Muraqabah</em>).</p>
-            </div>
-          </article>
-
-          <article className="landing-step">
-            <span className="landing-step-number">02</span>
-            <div>
-              <h3>Kashf (<span lang="ar" dir="rtl">كشف</span> · Honest Self-Naming)</h3>
-              <p>Acknowledge your emotional reality without shame. Whether wrestling with grief, anxiety, anger, or feeling spiritually numb, bring it into the light of divine mercy.</p>
-            </div>
-          </article>
-
-          <article className="landing-step">
-            <span className="landing-step-number">03</span>
-            <div>
-              <h3>Tadabbur (<span lang="ar" dir="rtl">التدبر</span>) & Du’a (Divine Realignment)</h3>
-              <p>Receive an Ayah of the moment with audio recitation and Tafsir, practice a concrete Sunnah action step, and seal your session by saving a personal Du‘ā’.</p>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      {/* ── QUR'AN AS A CURE (SHIFA) FOR THE HEART ── */}
-      <section
-        className="landing-features"
-        style={{
-          paddingTop: 84,
-          paddingBottom: 84,
-          background: "radial-gradient(ellipse at 50% 0%, rgba(22, 119, 84, 0.28), transparent 62%), #0b3325",
-          color: "#ffffff",
-          borderTop: "1px solid rgba(167, 220, 180, 0.16)",
-          borderBottom: "1px solid rgba(167, 220, 180, 0.16)",
-        }}
-      >
-        <div className="landing-section-heading" style={{ maxWidth: 820, marginBottom: 0 }}>
-          <span className="landing-section-kicker" style={{ color: "#a7dcb4" }}>
-            <span lang="ar" dir="rtl">شِفَاءٌ لِّمَا فِي الصُّدُورِ</span> · The Qur’an as a Cure
-          </span>
-          <h2 style={{ color: "#ffffff" }}>
-            The Qur’an is not only recited—<em style={{ color: "#8de3b1" }}>it is a healing for the heart.</em>
+      {/* ── 3. WHY SINCERE HEARTS FEEL EXHAUSTED (INTERACTIVE PROBLEM / SOLUTION TOGGLE) ── */}
+      <section className="landing-features landing-need" id="why">
+        <div className="landing-section-heading" style={{ marginBottom: 26 }}>
+          <span className="landing-section-kicker">Why Sincere Hearts Feel Exhausted</span>
+          <h2>
+            Wanting closeness to Allah—<br />
+            <em>while your heart feels weighed down.</em>
           </h2>
-          <p style={{ marginBottom: 28, color: "#dceadc" }}>
-            Modern hearts ache from grief, doubt, and inner restlessness that worldly distractions cannot mend. Allah Himself revealed the Qur’an as a direct cure (<em>Shifā’</em>) for what weighs inside the heart:
+          <p style={{ marginBottom: 22 }}>
+            Switch below to see how QalbSense meets each heavy feeling with practical, faith-rooted relief.
           </p>
 
-          <div
-            style={{
-              padding: "30px 28px",
-              borderRadius: 20,
-              border: "1px solid rgba(167, 220, 180, 0.28)",
-              background: "rgba(255, 255, 255, 0.06)",
-              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.24)",
-              textAlign: "center",
-            }}
-          >
-            <p
-              dir="rtl"
-              lang="ar"
-              style={{
-                margin: "0 0 16px",
-                fontFamily: "'Amiri', 'Playfair Display', serif",
-                fontSize: "clamp(22px, 3vw, 29px)",
-                fontWeight: 700,
-                lineHeight: 1.9,
-                color: "#ffffff",
-              }}
+          {/* Interactive Struggle / Solution Toggle */}
+          <div className="landing-why-toggle" role="tablist" aria-label="Toggle between heart struggles and QalbSense relief">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isCure}
+              className={!isCure ? "active" : ""}
+              onClick={() => setWhyMode("struggle")}
             >
-              يَا أَيُّهَا النَّاسُ قَدْ جَاءَتْكُم مَّوْعِظَةٌ مِّن رَّبِّكُمْ وَشِفَاءٌ لِّمَا فِي الصُّدُورِ وَهُدًى وَرَحْمَةٌ لِّلْمُؤْمِنِينَ
-            </p>
-            <p
-              style={{
-                margin: "0 auto 16px",
-                maxWidth: 700,
-                fontFamily: "'Playfair Display', Georgia, serif",
-                fontSize: 15.5,
-                fontStyle: "italic",
-                lineHeight: 1.75,
-                color: "#eef6ee",
-              }}
+              🌧️ What Weighs Heavy
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isCure}
+              className={isCure ? "active" : ""}
+              onClick={() => setWhyMode("cure")}
             >
-              “O mankind! There has come to you a good advice from your Lord (i.e. the Qur’ân, enjoining all that is good and forbidding all that is evil), and a healing for that (disease of ignorance, doubt, hypocrisy and differences) which is in your hearts, - a guidance and a mercy (explaining lawful and unlawful things) for the believers.”
-            </p>
-            <span
-              style={{
-                display: "inline-block",
-                padding: "5px 14px",
-                borderRadius: 999,
-                background: "rgba(141, 227, 177, 0.14)",
-                border: "1px solid rgba(141, 227, 177, 0.35)",
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-                color: "#a7dcb4",
-              }}
-            >
-              Surah Yūnus 10:57 (Hilali–Khan)
-            </span>
+              🌿 How QalbSense Helps
+            </button>
+          </div>
+        </div>
 
-            <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 8, marginTop: 20 }}>
-              {[
-                "1. Maw‘iẓah · Good Advice",
-                "2. Shifā’ · Healing for the Hearts",
-                "3. Hudan · Clear Guidance",
-                "4. Raḥmah · Divine Mercy",
-              ].map((pill) => (
-                <span
-                  key={pill}
-                  style={{
-                    padding: "6px 12px",
-                    borderRadius: 999,
-                    background: "rgba(255, 255, 255, 0.08)",
-                    border: "1px solid rgba(255, 255, 255, 0.16)",
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    color: "#e6f4e2",
-                  }}
-                >
-                  {pill}
-                </span>
-              ))}
+        <div className="landing-problem-grid">
+          {HEART_CARDS.map((card, i) => (
+            <article
+              key={i}
+              className={`landing-problem-card${isCure ? " solution" : ""}`}
+            >
+              <span className="landing-problem-tag">
+                {isCure ? card.cureTag : card.struggleTag}
+              </span>
+              <h3>{isCure ? card.cureTitle : card.struggleTitle}</h3>
+              <p>{isCure ? card.cureText : card.struggleText}</p>
+            </article>
+          ))}
+        </div>
+
+        <p className="landing-why-footnote">
+          {isCure ? (
+            <strong>
+              Rooted in the counsel of ʿUmar ibn al-Khaṭṭāb (<span lang="ar" dir="rtl">رضي الله عنه</span>): take account of yourself before you are taken to account. Muḥāsabah is an invitation to honest self-reflection, accountability, and a return to Allah, not a cycle of shame and despair.
+            </strong>
+          ) : (
+            "Tap “How QalbSense Helps” above to see how each struggle turns into steady worship and relief."
+          )}
+        </p>
+      </section>
+
+      {/* ── 4. OUR APPROACH (ISLAMIC INTELLECTUAL HERITAGE & MAINSTREAM VS QALBSENSE) ── */}
+      <section className="landing-foundation" id="approach">
+        <div className="landing-foundation-inner">
+          <div className="landing-foundation-copy">
+            <span className="landing-section-kicker">Our Approach · Islamic Intellectual Heritage</span>
+            <h2>Rooted in centuries of Islamic wisdom <em>on the human soul.</em></h2>
+            <p>
+              Long before psychology emerged as a modern academic discipline, Muslim scholars explored the complexities of the human soul, the intellect, emotions, and spiritual well-being. Scholars such as Imam al-Ghazali, Ibn Taymiyyah, Ibn al-Qayyim, and Abu Zayd al-Balkhi offered profound insights into the human condition, examining the relationship between the <em>‘Aql</em> (intellect), <em>Nafs</em> (self or soul), and <em>Qalb</em> (heart).
+            </p>
+            <p style={{ marginTop: 14 }}>
+              QalbSense draws inspiration from this rich intellectual and spiritual heritage, bringing its enduring insights into a quiet, reflective daily companion grounded in the Qur’an and authentic Sunnah.
+            </p>
+          </div>
+
+          <div className="landing-compare-shell">
+            <div className="landing-compare-col mainstream">
+              <div className="landing-compare-head">
+                <span className="landing-compare-badge muted">Mainstream Wellness</span>
+                <h3>Well-being without a spiritual foundation</h3>
+              </div>
+              <ul>
+                {APPROACH_CONTRAST.map((row, idx) => (
+                  <li key={idx}>
+                    <span className="landing-compare-icon muted" aria-hidden="true">—</span>
+                    <span>{row.mainstream}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
+
+            <div className="landing-compare-col qalbsense">
+              <div className="landing-compare-accent" aria-hidden="true" />
+              <div className="landing-compare-head">
+                <span className="landing-compare-badge emerald">The QalbSense Approach</span>
+                <h3>Reflection rooted in faith and the purification of the heart</h3>
+              </div>
+              <ul>
+                {APPROACH_CONTRAST.map((row, idx) => (
+                  <li key={idx}>
+                    <span className="landing-compare-icon emerald" aria-hidden="true">✓</span>
+                    <span>{row.qalbsense}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <div className="landing-lineage-cta-wrap">
+            <Link className="landing-lineage-cta" to="/blog">
+              Explore Tazkiyah Journal (Blog) <span aria-hidden="true">→</span>
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* ── ISLAMIC PSYCHOLOGY FOUNDATION ── */}
-      <section className="landing-foundation" id="foundation">
-        <div className="landing-foundation-copy">
-          <span className="landing-section-kicker">Islamic Psychology Heritage</span>
-          <h2>Rooted in 14 centuries of <em>sacred soul-care.</em></h2>
-          <p>
-            Centuries before modern psychology emerged, giants of Islamic thought—such as Imam Ibn Taymiyyah (<em>Amrad al-Qulub</em>), Imam al-Ghazali (<em>Ihya Ulum al-Din</em>), Ibn al-Qayyim (<em>Madarij al-Salikin</em>), and Abu Zayd al-Balkhi (<em>Sustenance of the Soul</em>)—mapped the intricate interplay between the mind (<em>‘Aql</em>), the emotions (<em>Nafs</em>), and the spiritual heart (<em>Qalb</em>).
-          </p>
-          <p style={{ marginTop: 14 }}>
-            QalbSense synthesizes this profound prophetic heritage with intuitive modern technology—giving the modern Muslim an intentional daily companion that honors both human psychological depth and eternal spiritual destiny.
-          </p>
-          <Link className="landing-text-link landing-how-link" to="/blog" style={{ marginTop: 22, display: "inline-flex" }}>
-            Explore Tazkiyah Journal (Blog) <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-      </section>
-
-      {/* ── PRIVACY AND AMANAH ── */}
+      {/* ── 5. PRIVACY & AMANAH ── */}
       <section className="landing-trust" id="privacy">
         <div className="landing-section-heading">
-          <span className="landing-section-kicker">An Amanah (Sacred Trust)</span>
-          <h2>Your personal reflections <em>are private and protected.</em></h2>
+          <span className="landing-section-kicker">An Amānah (Sacred Trust)</span>
+          <h2>Your Reflections <em>Are an Amānah.</em></h2>
           <p className="landing-trust-lead">
-            In Islam, privacy is a solemn moral covenant (<em>Amanah</em>). What you share in your moments of vulnerability remains strictly between you and your Creator.
+            Sharing your spiritual struggles, personal doubts, and emotional burdens requires trust. What you entrust to QalbSense deserves to be treated with care, dignity, and confidentiality. We regard your reflections as an <em>Amānah</em> (trust), protecting them through ethical commitments and end-to-end encryption.
           </p>
         </div>
         <div className="landing-trust-grid">
           <article>
             <span>01</span>
-            <h3>Confidential Sanctuary</h3>
+            <h3>End-to-End Encrypted</h3>
             <p>
-              Private to your account, protected by strict per-user access controls.
+              Your moods, journal entries, reflections, and weekly summaries are encrypted on your device before being stored, keeping your personal reflections private.
             </p>
           </article>
           <article>
             <span>02</span>
-            <h3>Faith-Anchored AI</h3>
+            <h3>Guidance Grounded in Revelation</h3>
             <p>
-              Guided by strict Qur’an, Sunnah, and scope guardrails for genuine <em>Muḥāsabah</em>.
+              No fabricated Qur’anic verses, invented prophetic supplications, or unsupported religious claims. Guidance draws upon the Qur’an, recognised Tafsir, and authenticated Sunnah.
             </p>
           </article>
           <article>
             <span>03</span>
             <h3>Your Journey, Your Keepsakes</h3>
             <p>
-              Bookmark meaningful reflections, track practiced Sunnah steps, and revisit your Du‘ā’s anytime.
+              Preserve meaningful reflections, track the Sunnah practices you are cultivating, and revisit your saved supplications and personal reflections whenever you wish.
             </p>
           </article>
           <article>
             <span>04</span>
-            <h3>Zero Behavioral Advertising</h3>
+            <h3>No Behavioural Advertising</h3>
             <p>
-              No ad tracking, no algorithmic manipulation, and no selling of your data.
+              No behavioural ad tracking, no selling your personal reflections, and no manipulative engagement practices designed to exploit your attention or emotional vulnerability.
             </p>
           </article>
         </div>
-        <p className="landing-trust-note">
-          Read our Privacy Policy & Ethical Commitments
+        <p className="landing-trust-note" style={{ textDecoration: "none" }}>
+          A quiet space for reflection and reconnection, not another social feed.
         </p>
       </section>
 
-      {/* ── FINAL CALL TO ACTION ── */}
+      {/* ── 6. FINAL CALL TO ACTION ── */}
       <section className="landing-final-cta">
         <span className="landing-section-kicker">Begin with Bismillah</span>
         <h2>
-          Move closer to a sound heart<br />
-          <em>(Qalbin Salīm) — by the will of Allah.</em>
+          Return to a calmer, sounder heart<br />
+          <em>(Qalbin Salīm)—one honest step at a time.</em>
         </h2>
         <Link className="landing-button landing-button-light" to="/waitlist">
           Join the Waitlist <span aria-hidden="true">→</span>
         </Link>
-        <p>Early founding cohort access. Rooted in Qur’an & Sunnah. One gentle step at a time, bi’idhnillāh.</p>
+        <p>Early founding cohort access. Rooted in Qur’an &amp; Sunnah. By the will of Allah, bi’idhnillāh.</p>
         <span className="landing-cta-ornament" aria-hidden="true">✳</span>
       </section>
 
@@ -490,6 +393,28 @@ function LandingPage() {
       <footer className="landing-footer">
         <div className="landing-footer-inner">
           <div className="landing-footer-top">
+            <nav className="landing-footer-col" aria-label="Explore sections">
+              <span className="landing-footer-heading">Explore</span>
+              <a href="#preview">Inside the App</a>
+              <a href="#why">Why QalbSense</a>
+              <a href="#approach">Our Approach</a>
+              <a href="#privacy">Amānah &amp; Privacy</a>
+            </nav>
+
+            <nav className="landing-footer-col" aria-label="Platform links">
+              <span className="landing-footer-heading">Platform</span>
+              <Link to="/blog">Tazkiyah Blog</Link>
+              <Link to="/waitlist">Join the Waitlist</Link>
+              <Link to="/login">Sign In</Link>
+              <button
+                type="button"
+                className="landing-footer-top-btn"
+                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              >
+                Back to top <span aria-hidden="true">↑</span>
+              </button>
+            </nav>
+
             <div className="landing-footer-brand">
               <Link className="landing-brand" to="/" aria-label="QalbSense home">
                 <BrandMark />
@@ -499,31 +424,9 @@ function LandingPage() {
                 Sense your heart. Learn Tazkiyah. Return to Allah.
               </p>
               <p className="landing-footer-desc">
-                Grounded in revelation. Dedicated to healing the heart. An Islamic Personal Development Product by Fitrah.
+                Islamic emotional &amp; heart wellness rooted in revelation. A product by Fitrah.
               </p>
             </div>
-
-            <nav className="landing-footer-col" aria-label="Explore sections">
-              <span className="landing-footer-heading">Explore</span>
-              <a href="#approach">Our Approach</a>
-              <a href="#shifa">Qur’an as Shifā’</a>
-              <a href="#foundation">Islamic Heritage</a>
-              <a href="#privacy">Amanah & Privacy</a>
-            </nav>
-
-            <nav className="landing-footer-col" aria-label="Platform links">
-              <span className="landing-footer-heading">Platform</span>
-              <Link to="/blog">Tazkiyah Blog</Link>
-              <Link to="/waitlist">Join the Waitlist</Link>
-              <Link to="/auth">Sign In</Link>
-              <button
-                type="button"
-                className="landing-footer-top-btn"
-                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              >
-                Back to top <span aria-hidden="true">↑</span>
-              </button>
-            </nav>
           </div>
 
           <div className="landing-footer-bottom">

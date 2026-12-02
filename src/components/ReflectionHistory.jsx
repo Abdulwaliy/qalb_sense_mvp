@@ -8,6 +8,7 @@ import ReflectionModal from "./ReflectionModal.jsx";
 import TabAyahBanner from "./TabAyahBanner.jsx";
 import BottomNav from "./BottomNav.jsx";
 import SanctuaryLock from "./SanctuaryLock.jsx";
+import { AppTopBar } from "./BrandLogo.jsx";
 import { cleanMarkdownText, parseReflectionSections } from "../utils/parseReflection.js";
 
 /* ─────────────────────────────────────────
@@ -391,17 +392,7 @@ export default function ReflectionHistory({ user }) {
         <div className="qalb-app">
 
           {/* ── TOP UTILITY BAR ── */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 20px 0" }}>
-            <a href={getLandingUrl()} style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#167754", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
-              ← QalbSense Home
-            </a>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              {user?.email && <span style={{ fontSize: 11, color: "#718276", letterSpacing: "0.02em" }}>{user.email.split("@")[0]}</span>}
-              <button onClick={logout} style={{ background: "#ffffff", border: "1px solid #d5e0d5", borderRadius: 999, padding: "5px 12px", fontSize: 10.5, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "#586b61", cursor: "pointer", transition: "all 0.2s" }} onMouseEnter={e => e.target.style.borderColor = "#c0392b"} onMouseLeave={e => e.target.style.borderColor = "#d5e0d5"}>
-                Sign out
-              </button>
-            </div>
-          </div>
+          <AppTopBar landingUrl={getLandingUrl()} user={user} logout={logout} />
 
           {/* ── HEADER ── */}
           <header className="qalb-rh-header">
@@ -514,15 +505,15 @@ export default function ReflectionHistory({ user }) {
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
                 <div style={{ padding: "10px 8px", borderRadius: 12, background: "#f8fbf7", border: "1px solid #e3ebe1", textAlign: "center" }}>
-                  <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 20, fontWeight: 600, color: "#1d3129" }}>{reflections.length}</div>
+                  <div style={{ fontFamily: "'DM Sans', sans-serif", fontVariantNumeric: "tabular-nums", fontSize: 20, fontWeight: 800, color: "#071b12", letterSpacing: "-0.02em" }}>{reflections.length}</div>
                   <div style={{ fontSize: 10.5, color: "#586b61", fontWeight: 600 }}>Reflections</div>
                 </div>
                 <div style={{ padding: "10px 8px", borderRadius: 12, background: "#eef6f0", border: "1px solid #cde0ce", textAlign: "center" }}>
-                  <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 20, fontWeight: 600, color: "#167754" }}>{practicedCount}</div>
-                  <div style={{ fontSize: 10.5, color: "#167754", fontWeight: 600 }}>Practiced</div>
+                  <div style={{ fontFamily: "'DM Sans', sans-serif", fontVariantNumeric: "tabular-nums", fontSize: 20, fontWeight: 800, color: "#058554", letterSpacing: "-0.02em" }}>{practicedCount}</div>
+                  <div style={{ fontSize: 10.5, color: "#058554", fontWeight: 600 }}>Practiced</div>
                 </div>
                 <div style={{ padding: "10px 8px", borderRadius: 12, background: "#fdf8ec", border: "1px solid #f0dfb5", textAlign: "center" }}>
-                  <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 20, fontWeight: 600, color: "#8c6d23" }}>{savedCount}</div>
+                  <div style={{ fontFamily: "'DM Sans', sans-serif", fontVariantNumeric: "tabular-nums", fontSize: 20, fontWeight: 800, color: "#8c6d23", letterSpacing: "-0.02em" }}>{savedCount}</div>
                   <div style={{ fontSize: 10.5, color: "#8c6d23", fontWeight: 600 }}>★ Saved</div>
                 </div>
               </div>
@@ -675,14 +666,14 @@ const STYLES = `
 .qalb-rule-row { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
 .qalb-rule { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #d8e2d5, transparent); }
 .qalb-emblem { animation: shimmer 3.5s ease-in-out infinite; }
-.qalb-rh-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #167754; margin-bottom: 8px; }
-.qalb-rh-title { font-family: 'Playfair Display', Georgia, serif; font-size: 36px; font-weight: 600; color: #1d3129; line-height: 1.15; margin-bottom: 6px; letter-spacing: -0.02em; }
-.qalb-rh-subtitle { font-family: 'Playfair Display', Georgia, serif; font-size: 15px; font-style: italic; color: #586b61; margin-bottom: 16px; }
+.qalb-rh-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: #058554; margin-bottom: 8px; }
+.qalb-rh-title { font-family: 'DM Sans', sans-serif; font-size: 32px; font-weight: 800; color: #071b12; line-height: 1.12; margin-bottom: 6px; letter-spacing: -0.04em; }
+.qalb-rh-subtitle { font-family: 'DM Sans', sans-serif; font-size: 14.5px; font-style: normal; font-weight: 500; color: #4d685a; margin-bottom: 16px; }
 
 /* Ayah strip in header */
 .qalb-rh-ayah-strip { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 8px; }
-.qalb-rh-arabic { font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 500; color: #1d3129; direction: rtl; white-space: nowrap; letter-spacing: 0.02em; }
-.qalb-rh-trans { font-family: 'Playfair Display', serif; font-size: 12px; font-style: italic; color: #586b61; letter-spacing: 0.02em; line-height: 1.5; padding: 0 20px; }
+.qalb-rh-arabic { font-family: 'Amiri', serif; font-size: 18px; font-weight: 700; color: #071b12; direction: rtl; white-space: nowrap; letter-spacing: 0.02em; }
+.qalb-rh-trans { font-family: 'DM Sans', sans-serif; font-size: 12.5px; font-style: italic; font-weight: 500; color: #4d685a; letter-spacing: 0.01em; line-height: 1.5; padding: 0 20px; }
 
 /* Month section */
 .qalb-month-section { padding: 0 20px; }
@@ -730,10 +721,10 @@ const STYLES = `
   position: relative;
 }
 .qalb-ref-text {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'DM Sans', sans-serif;
   font-size: 14px;
-  font-style: italic;
-  line-height: 1.8;
+  font-style: normal;
+  line-height: 1.75;
   color: #1d3129;
 }
 .qalb-expand-btn { margin-top: 8px; background: none; border: none; color: #167754; font-family: 'DM Sans', sans-serif; font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
@@ -751,7 +742,7 @@ const STYLES = `
 
 /* Empty */
 .qalb-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 64px 32px; text-align: center; }
-.qalb-empty-title { font-family: 'Playfair Display', Georgia, serif; font-size: 22px; font-weight: 600; color: #1d3129; }
+.qalb-empty-title { font-family: 'DM Sans', sans-serif; font-size: 21px; font-weight: 800; letter-spacing: -0.03em; color: #071b12; }
 .qalb-empty-sub { font-size: 14px; color: #586b61; line-height: 1.65; max-width: 250px; font-style: italic; }
 .qalb-empty-btn { margin-top: 8px; padding: 11px 26px; border-radius: 999px; background: linear-gradient(135deg, #167754, #0c533c); color: #ffffff; font-size: 13.5px; font-weight: 600; letter-spacing: 0.02em; text-decoration: none; box-shadow: 0 4px 16px rgba(22, 119, 84, 0.25); transition: all 0.22s; }
 .qalb-empty-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(22, 119, 84, 0.35); }

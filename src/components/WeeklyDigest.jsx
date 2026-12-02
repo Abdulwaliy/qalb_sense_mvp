@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getLandingUrl } from "../utils/domain.js";
+import { logout } from "../services/authService.js";
 import { getCachedWeeklyDigest, generateWeeklyDigest } from "../services/weeklyDigestService.js";
 import BottomNav from "./BottomNav.jsx";
+import SanctuaryLock from "./SanctuaryLock.jsx";
+import { AppTopBar } from "./BrandLogo.jsx";
 
 /* ─────────────────────────────────────────
    NAV ICONS (MATCHING APP SHELL)
@@ -68,18 +71,20 @@ export default function WeeklyDigest({ user }) {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!user?.uid) {
       setLoading(false);
       return;
     }
+    setLoading(true);
     getCachedWeeklyDigest(user.uid)
       .then((cached) => {
         if (cached) setDigest(cached);
       })
       .finally(() => setLoading(false));
-  }, [user?.uid]);
+  }, [user?.uid, reloadKey]);
 
   const handleGenerate = async () => {
     if (!user?.uid || generating) return;
@@ -136,10 +141,11 @@ export default function WeeklyDigest({ user }) {
         }
         .qalb-digest-head h1 {
           margin: 0 0 6px;
-          font-family: 'Playfair Display', Georgia, serif;
-          font-size: clamp(26px, 4vw, 34px);
-          font-weight: 600;
-          color: #112117;
+          font-family: 'DM Sans', sans-serif;
+          font-size: clamp(26px, 4vw, 32px);
+          font-weight: 800;
+          letter-spacing: -0.035em;
+          color: #071b12;
         }
         .qalb-digest-head p {
           margin: 0 0 18px;
@@ -219,9 +225,12 @@ export default function WeeklyDigest({ user }) {
         }
         .qalb-digest-stat strong {
           display: block;
-          font-family: 'Playfair Display', Georgia, serif;
+          font-family: 'DM Sans', sans-serif;
+          font-variant-numeric: tabular-nums;
           font-size: 22px;
-          color: #112117;
+          font-weight: 800;
+          letter-spacing: -0.02em;
+          color: #071b12;
         }
         .qalb-digest-stat span {
           font-size: 11px;
@@ -235,9 +244,9 @@ export default function WeeklyDigest({ user }) {
           background: #fcfdfa;
           border: 1px solid #dce8db;
           border-left: 4px solid #167754;
-          font-family: 'Playfair Display', Georgia, serif;
-          font-size: 15px;
-          line-height: 1.85;
+          font-family: 'DM Sans', sans-serif;
+          font-size: 14.5px;
+          line-height: 1.78;
           color: #1d3129;
           margin-bottom: 16px;
         }
@@ -366,6 +375,9 @@ export default function WeeklyDigest({ user }) {
       `}</style>
 
       <div className="qalb-digest-root">
+        <div style={{ maxWidth: 800, margin: "0 auto" }}>
+          <AppTopBar landingUrl={getLandingUrl()} user={user} logout={logout} />
+        </div>
         <div className="qalb-digest-wrap">
           <header className="qalb-digest-head">
             <span className="qalb-digest-kicker">Weekly Sanctuary Review</span>
@@ -374,6 +386,8 @@ export default function WeeklyDigest({ user }) {
               A quiet pause to notice how your Qalb shifted this week, revisit what you practiced, and continue your Tazkiyah reading.
             </p>
           </header>
+
+          <SanctuaryLock user={user} onUnlocked={() => setReloadKey((k) => k + 1)} />
 
           <section className="qalb-digest-hero">
             <div className="qalb-digest-top">
@@ -393,9 +407,28 @@ export default function WeeklyDigest({ user }) {
                 onClick={handleGenerate}
                 disabled={generating || loading}
               >
-                {generating ? "Preparing review…" : digest ? "Update Mirror" : "Open Weekly Mirror"}
+                {generating ? "Preparing review…" : digest?.summary ? "Update Mirror" : "Open Weekly Mirror"}
               </button>
             </div>
+
+            {digest?.needsRefresh && !digest?.vaultLocked && (
+              <div
+                style={{
+                  marginBottom: 14,
+                  padding: "9px 12px",
+                  borderRadius: 12,
+                  background: "#eef6f0",
+                  border: "1px solid #c6dfc9",
+                  fontSize: 12,
+                  color: "#155f43",
+                  fontWeight: 600,
+                }}
+              >
+                {digest.summary
+                  ? "New check-ins found since this summary was generated — click Update Mirror to refresh it."
+                  : "Your heart check-ins are loaded below — click Open Weekly Mirror to generate this week’s reflection."}
+              </div>
+            )}
 
             {error && (
               <p style={{ margin: "0 0 14px", fontSize: 12.5, color: "#9c2f2f", fontWeight: 600 }}>{error}</p>
@@ -434,12 +467,22 @@ export default function WeeklyDigest({ user }) {
                   </div>
                 </div>
 
-                <div className="qalb-digest-summary">{digest.summary}</div>
+                {digest.summary && !digest.vaultLocked ? (
+                  <div className="qalb-digest-summary">{digest.summary}</div>
+                ) : digest.vaultLocked ? (
+                  <div className="qalb-digest-summary" style={{ color: "#685118", background: "#fdf8ec", borderColor: "#eed9a8" }}>
+                    Your encrypted heart entries are locked for this session. Enter your password in the Sanctuary banner above to view your moods and weekly reflection.
+                  </div>
+                ) : null}
 
                 <div className="qalb-digest-cols">
                   <div className="qalb-digest-subcard">
                     <h3>What Your Heart Carried</h3>
-                    {digest.topMoods?.length > 0 ? (
+                    {digest.vaultLocked ? (
+                      <p style={{ margin: 0, fontSize: 12, color: "#7a5b14" }}>
+                        Unlock your Sanctuary above to view your moods.
+                      </p>
+                    ) : digest.topMoods?.length > 0 ? (
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                         {digest.topMoods.map((m) => (
                           <span
@@ -457,6 +500,30 @@ export default function WeeklyDigest({ user }) {
                             {m.mood} · {m.count}×
                           </span>
                         ))}
+                      </div>
+                    ) : digest.earlierTopMoods?.length > 0 ? (
+                      <div>
+                        <p style={{ margin: "0 0 8px", fontSize: 11.5, color: "#586b61" }}>
+                          No check-ins in the last 7 days ({digest.stats?.totalMoodsAllTime || digest.earlierTopMoods.length} earlier in History):
+                        </p>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                          {digest.earlierTopMoods.map((m) => (
+                            <span
+                              key={m.mood}
+                              style={{
+                                padding: "4px 10px",
+                                borderRadius: 999,
+                                background: "#f5f8f5",
+                                border: "1px solid #d5e2d7",
+                                color: "#3d594a",
+                                fontSize: 11.5,
+                                fontWeight: 600,
+                              }}
+                            >
+                              {m.mood} · {m.count}×
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     ) : (
                       <p style={{ margin: 0, fontSize: 12, color: "#586b61" }}>No moods logged yet this week.</p>
@@ -483,7 +550,7 @@ export default function WeeklyDigest({ user }) {
                       <div style={{ fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "#167754" }}>
                         Suggested Reading · {digest.recommendedBlog.category}
                       </div>
-                      <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 16.5, fontWeight: 600, color: "#112117", marginTop: 4 }}>
+                      <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 16, fontWeight: 700, letterSpacing: "-0.02em", color: "#071b12", marginTop: 4 }}>
                         {digest.recommendedBlog.title}
                       </div>
                       {digest.recommendedBlog.excerpt && (

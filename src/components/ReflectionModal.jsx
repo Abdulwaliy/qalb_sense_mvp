@@ -101,10 +101,11 @@ export default function ReflectionModal({
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <span
                 style={{
-                  fontFamily: "'Playfair Display', Georgia, serif",
-                  fontSize: 19,
-                  fontWeight: 600,
-                  color: "#112117",
+                  fontFamily: "'DM Sans', sans-serif",
+                  fontSize: 17.5,
+                  fontWeight: 700,
+                  letterSpacing: "-0.025em",
+                  color: "#071b12",
                 }}
               >
                 {isJournalOnly ? "✎ From Your Journal" : "✦ Your Reflection"}

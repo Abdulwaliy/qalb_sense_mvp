@@ -6,6 +6,7 @@ import { logout } from "../services/authService.js";
 import { getLandingUrl } from "../utils/domain.js";
 import AyahActions from "./AyahActions.jsx";
 import BottomNav from "./BottomNav.jsx";
+import { AppTopBar } from "./BrandLogo.jsx";
 import { MOOD_OPTIONS, CORE_MOOD_STATES, INTENSITY_OPTIONS } from "../constants/moods.js";
 
 /* ─────────────────────────────────────────
@@ -126,8 +127,8 @@ function SectionHeader({ icon, title, badge }) {
         }}>
           {icon}
         </div>
-        <span style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: 18, fontWeight: 600, color: "#1d3129", letterSpacing: "-0.01em" }}>
-          {title}{badge && <span style={{ marginLeft: 6, fontSize: 17 }}>{badge}</span>}
+        <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 16.5, fontWeight: 700, color: "#071b12", letterSpacing: "-0.025em" }}>
+          {title}{badge && <span style={{ marginLeft: 6, fontSize: 16 }}>{badge}</span>}
         </span>
       </div>
       <div style={{ height: "1px", background: "#edf1ea", margin: "0 20px" }} />
@@ -516,11 +517,11 @@ export default function Dashboard({ user }) {
         .qalb-app { max-width: 480px; margin: 0 auto; padding: 0 0 100px; position: relative; z-index: 1; }
 
         /* Header */
-        .qalb-header { text-align: center; padding: 36px 24px 28px; animation: fadeSlide 0.7s ease both; }
-        .qalb-greeting { font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #167754; margin-bottom: 8px; }
-        .qalb-title { font-family: 'Playfair Display', Georgia, serif; font-size: 36px; font-weight: 600; color: #1d3129; line-height: 1.15; margin-bottom: 6px; letter-spacing: -0.02em; }
-        .qalb-subtitle { font-family: 'Playfair Display', Georgia, serif; font-size: 16px; font-style: italic; color: #586b61; font-weight: 400; }
-        .qalb-date-badge { display: inline-flex; align-items: center; gap: 7px; margin-top: 16px; padding: 6px 14px; border: 1px solid #d8e2d5; border-radius: 999px; font-size: 11.5px; font-weight: 500; color: #586b61; background: #ffffff; box-shadow: 0 2px 8px rgba(29, 49, 41, 0.03); }
+        .qalb-header { text-align: center; padding: 34px 24px 26px; animation: fadeSlide 0.7s ease both; }
+        .qalb-greeting { font-size: 11px; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: #058554; margin-bottom: 8px; }
+        .qalb-title { font-family: 'DM Sans', sans-serif; font-size: 36px; font-weight: 800; color: #071b12; line-height: 1.08; margin-bottom: 8px; letter-spacing: -0.04em; }
+        .qalb-subtitle { font-family: 'DM Sans', sans-serif; font-size: 15px; font-style: normal; color: #4d685a; font-weight: 500; letter-spacing: -0.015em; }
+        .qalb-date-badge { display: inline-flex; align-items: center; gap: 7px; margin-top: 16px; padding: 6px 14px; border: 1px solid #d8e2d5; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: #4d685a; background: #ffffff; box-shadow: 0 2px 8px rgba(7, 27, 18, 0.03); }
         .qalb-rule { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #d8e2d5, transparent); }
         .qalb-crescent-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 16px; }
         .qalb-crescent { opacity: 0.9; }
@@ -535,8 +536,8 @@ export default function Dashboard({ user }) {
         /* Ayah */
         .qalb-ayah-card { background: #fbfcf8; border: 1px solid #e7ede2; border-radius: 16px; padding: 18px 20px; margin: 0 20px 20px; position: relative; overflow: hidden; box-shadow: 0 2px 10px rgba(29, 49, 41, 0.02); }
         .qalb-ayah-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, #a48a49, transparent); }
-        .qalb-arabic { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 500; text-align: right; color: #1d3129; line-height: 1.8; margin-bottom: 8px; direction: rtl; }
-        .qalb-translation { font-family: 'Playfair Display', serif; font-size: 13.5px; font-style: italic; color: #55685d; line-height: 1.6; margin-bottom: 8px; }
+        .qalb-arabic { font-family: 'Amiri', serif; font-size: 24px; font-weight: 700; text-align: right; color: #071b12; line-height: 1.8; margin-bottom: 8px; direction: rtl; }
+        .qalb-translation { font-family: 'DM Sans', sans-serif; font-size: 13.5px; font-style: italic; font-weight: 500; color: #3d5649; line-height: 1.65; margin-bottom: 8px; }
         .qalb-ayah-source { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; color: #a48a49; text-transform: uppercase; }
 
         /* Journal */
@@ -553,7 +554,7 @@ export default function Dashboard({ user }) {
 
         /* Reflection */
         .qalb-reflection-box { background: #fcfdfa; border: 1px solid #d8e6db; border-left: 4px solid #167754; border-radius: 0 16px 16px 0; padding: 18px 20px; margin: 0 20px 20px; position: relative; box-shadow: 0 4px 20px rgba(22, 119, 84, 0.05); }
-        .qalb-reflection-text { font-family: 'Playfair Display', Georgia, serif; font-size: 14.5px; line-height: 1.8; color: #1d3129; white-space: pre-line; }
+        .qalb-reflection-text { font-family: 'DM Sans', sans-serif; font-size: 14px; line-height: 1.75; color: #1d3129; white-space: pre-line; }
         .qalb-reflection-star { position: absolute; top: 12px; right: 14px; color: #a48a49; font-size: 14px; opacity: 0.8; }
 
         /* Bottom Nav */
@@ -583,17 +584,7 @@ export default function Dashboard({ user }) {
         <div className="qalb-app">
 
           {/* ── TOP UTILITY BAR ── */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 20px 0" }}>
-            <a href={getLandingUrl()} style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#167754", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
-              ← QalbSense Home
-            </a>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              {user?.email && <span style={{ fontSize: 11, color: "#718276", letterSpacing: "0.02em" }}>{user.email.split("@")[0]}</span>}
-              <button onClick={logout} style={{ background: "#ffffff", border: "1px solid #d5e0d5", borderRadius: 999, padding: "5px 12px", fontSize: 10.5, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "#586b61", cursor: "pointer", transition: "all 0.2s" }} onMouseEnter={e => e.target.style.borderColor = "#c0392b"} onMouseLeave={e => e.target.style.borderColor = "#d5e0d5"}>
-                Sign out
-              </button>
-            </div>
-          </div>
+          <AppTopBar landingUrl={getLandingUrl()} user={user} logout={logout} />
 
           {/* ── HEADER ── */}
           <header className="qalb-header">

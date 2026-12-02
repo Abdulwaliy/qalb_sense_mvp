@@ -47,7 +47,7 @@ Rules:
 - Anti-Generic Rule: Never use clichés like "You've got this", "Take a deep breath", "Be gentle with yourself", or "Everything happens for a reason". Speak directly to their situation through the Qur'an and Sunnah.
 - Do NOT repeat their journal verbatim or say "you wrote" / "you mentioned".
 - Verified Sunnah & Qur'an: Smoothly weave in the most fitting verified Sunnah action from the prompt (with its exact Hadith source in parentheses, e.g., Sahih al-Bukhari 6369) and ONE of the verified Qur'anic Ayah options provided in the prompt (copying its EXACT Surah name, Surah:Ayah reference, and English translation). NEVER invent, alter, or guess any Hadith, Qur'an citation, or verse position (e.g., do not call a verse "the concluding verse").
-- Never Invent Du‘ā’s or Arabic: NEVER compose, invent, or suggest ANY Arabic du‘ā’, dhikr wording, or supplication that is not verbatim in the verified Hadith or Qur'an Ayah provided in the prompt.
+- Never Invent Du‘ā’s or Arabic: NEVER compose, invent, or suggest ANY Arabic or transliterated du‘ā’, dhikr wording, or "Allahumma / Allâhumma / A‘ūdhu / O Allah..." phrase unless that exact wording appears verbatim in the verified Hadith or Qur'an Ayah provided in the prompt. Refer to Prophetic du‘ā’s only by their exact English meaning from the prompt, NEVER typing transliterated Arabic du‘ā’ formulas from memory.
 - Verified Actions Only: Any action, practice, or recommendation you suggest MUST come strictly from the verified Sunnah action(s) and Qur'anic guidance provided in the prompt. NEVER recommend generic self-help tips (e.g., "take deep breaths", "go for a walk") or unverified religious practices.
 - Dynamic Name of Allah: A matched Name of Allah (with its English meaning) is provided for context. Use that Name ONLY if it naturally fits what they are going through (always include its English meaning in parentheses). Do not force it if it feels unnatural.
 - Safety: If the journal expresses severe despair or self-harm, anchor deeply in Allah's mercy (Surah Az-Zumar 39:53 — "Do not despair of the mercy of Allah") and gently encourage reaching out to a trusted loved one, local imam, or qualified professional.
@@ -70,7 +70,7 @@ function buildReflectionUserMessage(mood, journal, timeOfDay, intensity, sunnahO
   return `${timeContext}${intensityContext}Mood: ${mood}${nameContext}\nVerified Sunnah Options (pick the ONE that best matches their journal):\n${sunnahListText}\n\nVerified Qur'an Ayah Options (pick ONE and cite its exact Surah:Ayah):\n${ayahListText}\n\nJournal:\n${journal}`;
 }
 
-async function requestGroqChat(model, userMessage, systemPrompt = SYSTEM_PROMPT) {
+async function requestGroqChat(model, userMessage, systemPrompt = SYSTEM_PROMPT, temperature = 0.65) {
   const bodyPayload = {
     model,
     messages: [
@@ -83,7 +83,7 @@ async function requestGroqChat(model, userMessage, systemPrompt = SYSTEM_PROMPT)
         content: userMessage,
       },
     ],
-    temperature: 0.65,
+    temperature,
     max_tokens: 3072,
   };
 
@@ -105,7 +105,7 @@ async function requestGroqChat(model, userMessage, systemPrompt = SYSTEM_PROMPT)
   return { ok: response.ok, status: response.status, data };
 }
 
-async function requestGeminiChat(userMessage, systemPrompt = SYSTEM_PROMPT) {
+async function requestGeminiChat(userMessage, systemPrompt = SYSTEM_PROMPT, temperature = 0.65) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`;
   const response = await fetch(url, {
     method: "POST",
@@ -123,7 +123,7 @@ async function requestGeminiChat(userMessage, systemPrompt = SYSTEM_PROMPT) {
         },
       ],
       generationConfig: {
-        temperature: 0.65,
+        temperature,
         maxOutputTokens: 1200,
         thinkingConfig: {
           thinkingBudget: 0,
@@ -142,7 +142,7 @@ async function requestGeminiChat(userMessage, systemPrompt = SYSTEM_PROMPT) {
   return { ok: response.ok && Boolean(text), status: response.status, data, text };
 }
 
-async function generateWithFallback(systemPrompt, userMessage) {
+async function generateWithFallback(systemPrompt, userMessage, temperature = 0.65) {
   let result = { ok: false, status: 500, data: null };
   let content = "";
   const preferGemini = String(process.env.AI_PROVIDER || "groq").toLowerCase() === "gemini";
@@ -150,7 +150,7 @@ async function generateWithFallback(systemPrompt, userMessage) {
   if (preferGemini && process.env.GEMINI_API_KEY) {
     console.log(`🌐 Requesting AI with Gemini model: ${GEMINI_MODEL}`);
     try {
-      const geminiRes = await requestGeminiChat(userMessage, systemPrompt);
+      const geminiRes = await requestGeminiChat(userMessage, systemPrompt, temperature);
       if (geminiRes.ok && geminiRes.text) {
         return { ok: true, content: geminiRes.text, result: geminiRes };
       }
@@ -162,12 +162,12 @@ async function generateWithFallback(systemPrompt, userMessage) {
 
   if (process.env.GROQ_API_KEY) {
     console.log(`🌐 Requesting AI with Groq model: ${PRIMARY_MODEL}`);
-    result = await requestGroqChat(PRIMARY_MODEL, userMessage, systemPrompt);
+    result = await requestGroqChat(PRIMARY_MODEL, userMessage, systemPrompt, temperature);
     content = result.data?.choices?.[0]?.message?.content?.trim() || "";
 
     if ((!result.ok || !content) && PRIMARY_MODEL !== FALLBACK_MODEL) {
       console.warn(`⚠️ Primary Groq model (${PRIMARY_MODEL}) failed or returned empty. Trying fallback: ${FALLBACK_MODEL}...`);
-      result = await requestGroqChat(FALLBACK_MODEL, userMessage, systemPrompt);
+      result = await requestGroqChat(FALLBACK_MODEL, userMessage, systemPrompt, temperature);
       content = result.data?.choices?.[0]?.message?.content?.trim() || "";
     }
   }
@@ -175,7 +175,7 @@ async function generateWithFallback(systemPrompt, userMessage) {
   if ((!result.ok || !content) && !preferGemini && process.env.GEMINI_API_KEY) {
     console.warn(`⚠️ Falling back to Gemini backup model: ${GEMINI_MODEL}...`);
     try {
-      const geminiRes = await requestGeminiChat(userMessage, systemPrompt);
+      const geminiRes = await requestGeminiChat(userMessage, systemPrompt, temperature);
       if (geminiRes.ok && geminiRes.text) {
         return { ok: true, content: geminiRes.text, result: geminiRes };
       }
@@ -186,6 +186,119 @@ async function generateWithFallback(systemPrompt, userMessage) {
   }
 
   return { ok: result.ok && Boolean(content), content, result };
+}
+
+/* ---------------- Grounding & Anti-Fabrication Gate ---------------- */
+function normalizeLatinText(str = "") {
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[‘’‛ˈ`']/g, "")
+    .replace(/[\u2010-\u2015\-]/g, " ")
+    .toLowerCase()
+    .replace(/[^a-z0-9:\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeArabicText(str = "") {
+  return String(str || "")
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function validateGroundedOutput(text, { allowedSourceText = "", allowedArabicText = "", allowedVerseKeys = [] } = {}) {
+  const raw = String(text || "");
+  if (/^OUT_OF_SCOPE:/i.test(raw)) return { valid: true };
+
+  const normSource = normalizeLatinText(allowedSourceText);
+  const normArabic = normalizeArabicText(allowedArabicText);
+  const issues = [];
+
+  // 1. Block invented transliterated Du'a / Dhikr formulas
+  const translitDuaRegex =
+    /\b(?:all[aāâ]humm[aā]|rabb[aāâ]n[aāâ]|rabbi\s+(?:ighfir|inn[iīî]|ishra[hḥ]|zidn[iīî])|a['‘’]?[uūû]dhu\s+b[iī]|sub[hḥ][aā]n[a]?\s*all[aā]h\s+wa|astaghfir[u]?\s*ll[aā]h\s+al|l[aā]\s+il[aā]ha\s+ill[aā]|[hḥ]asbun[aā]?\s*ll[aā]h|l[aā]\s+[hḥ]awla\s+wa|y[aā]\s+[hḥ]ayyu)\b(?:\s+[a-z\u00C0-\u024F'‘’\u2010-\u2015\-]+){1,7}/gi;
+  const translitMatches = raw.match(translitDuaRegex) || [];
+  for (const m of translitMatches) {
+    const normMatch = normalizeLatinText(m);
+    if (normMatch.length >= 10 && !normSource.includes(normMatch)) {
+      issues.push(`unverified transliterated supplication ("${m}")`);
+    }
+  }
+
+  // 2. Block invented quoted "O Allah..." supplications not in retrieved sources
+  const englishDuaMatches = raw.match(/["“']O Allah,?\s+[^"”'\n]{8,90}/gi) || [];
+  for (const m of englishDuaMatches) {
+    const normMatch = normalizeLatinText(m);
+    if (!normSource.includes(normMatch)) {
+      issues.push(`unverified English du'a quote (${m})`);
+    }
+  }
+
+  // 3. Block invented multi-word Arabic script not in retrieved sources
+  const arabicMatches = raw.match(/[\u0600-\u06FF][\u0600-\u06FF\s\u064B-\u065F]{6,}/g) || [];
+  for (const m of arabicMatches) {
+    const cleanAr = normalizeArabicText(m);
+    if (cleanAr.length >= 7 && !normArabic.includes(cleanAr)) {
+      issues.push("unverified Arabic script not present in retrieved sources");
+    }
+  }
+
+  // 4. Block unretrieved Surah:Ayah citations (allowing safety anchor 39:53)
+  if (allowedVerseKeys.length > 0) {
+    const allowedSet = new Set([...allowedVerseKeys.map((k) => String(k).trim()), "39:53"]);
+    const verseMatches = raw.match(/\b(\d{1,3}:\d{1,3})\b/g) || [];
+    for (const vk of verseMatches) {
+      if (!allowedSet.has(vk)) {
+        issues.push(`unretrieved Qur'an citation (${vk})`);
+      }
+    }
+  }
+
+  return issues.length ? { valid: false, issues } : { valid: true };
+}
+
+async function generateVerifiedResponse({
+  systemPrompt,
+  userMessage,
+  allowedSourceText,
+  allowedArabicText = "",
+  allowedVerseKeys = [],
+  buildFallback,
+}) {
+  const first = await generateWithFallback(systemPrompt, userMessage, 0.65);
+  if (!first.ok || !first.content) return first;
+
+  const check1 = validateGroundedOutput(first.content, {
+    allowedSourceText,
+    allowedArabicText,
+    allowedVerseKeys,
+  });
+  if (check1.valid) return first;
+
+  console.warn(`🛡️ Grounding check rejected draft 1 (${check1.issues.join("; ")}), retrying strictly...`);
+  const correctionMessage = `${userMessage}\n\nSTRICT CORRECTION REQUIRED: Your previous draft failed verification because it contained ${check1.issues.join(
+    "; "
+  )}. Rewrite strictly using ONLY facts and quotes from the verified Qur'an Ayah and Verified Hadith(s) above. Do NOT include any transliterated "Allahumma / A'udhu / Rabbana" phrase or any unverified du'a quote.`;
+
+  const second = await generateWithFallback(systemPrompt, correctionMessage, 0.2);
+  if (second.ok && second.content) {
+    const check2 = validateGroundedOutput(second.content, {
+      allowedSourceText,
+      allowedArabicText,
+      allowedVerseKeys,
+    });
+    if (check2.valid) return second;
+    console.warn(`🛡️ Grounding check rejected retry (${check2.issues.join("; ")}), applying verified fallback.`);
+  }
+
+  if (typeof buildFallback === "function") {
+    return { ok: true, content: buildFallback(), result: second.result || first.result };
+  }
+  return second.ok && second.content ? second : first;
 }
 
 /* ---------------- Health Check ---------------- */
@@ -278,7 +391,24 @@ app.post("/api/reflection", async (req, res) => {
     const matchedName = getMatchedNameOfAllah(mood, journal);
     const userMessage = buildReflectionUserMessage(mood, journal, timeOfDay, intensity, sunnahOptions, ayahOptions, matchedName);
 
-    const { ok, content, result } = await generateWithFallback(SYSTEM_PROMPT, userMessage);
+    const allowedSourceText = [
+      ...sunnahOptions.map((s) => `${s.title} ${s.source} ${s.action} ${s.translation || ""} ${s.transliteration || ""}`),
+      ...ayahOptions.map((a) => `${a.source} ${a.translation}`),
+      matchedName ? `${matchedName.name} ${matchedName.meaning}` : "",
+    ].join("\n");
+    const allowedArabicText = [
+      ...sunnahOptions.map((s) => s.arabic || ""),
+      ...ayahOptions.map((a) => a.arabic || ""),
+    ].join("\n");
+    const allowedVerseKeys = ayahOptions.map((a) => a.key).filter(Boolean);
+
+    const { ok, content, result } = await generateVerifiedResponse({
+      systemPrompt: SYSTEM_PROMPT,
+      userMessage,
+      allowedSourceText,
+      allowedArabicText,
+      allowedVerseKeys,
+    });
 
     if (!ok || !content) {
       console.error("❌ AI API error or empty response:", result.data);
@@ -362,6 +492,7 @@ app.post("/api/weekly-digest", async (req, res) => {
     const {
       stats = {},
       topMoods = [],
+      earlierTopMoods = [],
       readThisWeek = [],
       readSlugs = [],
       journalSummary = "",
@@ -375,17 +506,20 @@ app.post("/api/weekly-digest", async (req, res) => {
       retrievalMode: "keyword-fallback",
     };
 
+    const effectiveMoodsForRag = topMoods.length ? topMoods : earlierTopMoods;
     if (Array.isArray(candidateBlogs) && candidateBlogs.length > 0) {
       ragResult = await retrieveSemanticBlogRecommendation({
         blogs: candidateBlogs,
         readSlugs,
-        topMoods,
+        topMoods: effectiveMoodsForRag,
         journalSummary,
       });
     }
 
     const moodText = topMoods.length
       ? topMoods.map((m) => `${m.mood} (${m.count}x)`).join(", ")
+      : earlierTopMoods.length
+      ? `None logged in the past 7 days, though earlier History entries include: ${earlierTopMoods.map((m) => `${m.mood} (${m.count}x)`).join(", ")}`
       : "No moods logged yet this week";
     const readText = readThisWeek.length
       ? readThisWeek.map((b) => `"${b.title}"`).join(", ")
@@ -472,8 +606,8 @@ Give a short, direct, heart-hitting answer grounded in BOTH the Qur'an Ayah and 
 Rules:
 - Format: ONE concise paragraph (45–75 words total). Drive straight to the point—no fluff, no intro filler, no bullet points.
 - Grounding: Cite ONLY the exact Qur'an Ayah (Surah Name X:Y) and verified Hadith source(s) provided in the prompt. NEVER invent or alter any citation, and NEVER add unverified claims about a verse (such as calling it "the concluding verse").
-- Never Invent Du‘ā’s or Arabic: NEVER compose, invent, or suggest ANY Arabic du‘ā’, dhikr wording, or "Allahumma..." supplication that is NOT verbatim in the retrieved Hadith(s) or Qur'an Ayah provided. If the user asks for a specific du‘ā’ that is not in the retrieved sources, say honestly that no specific du‘ā’ for that exact moment is in the verified sources shown, and share only what the retrieved Hadith/Ayah authentically teaches.
-- Translate Arabic: Immediately translate any Arabic term in parentheses (e.g., Tawakkul (trust in Allah)).
+- Never Invent Du‘ā’s or Arabic: NEVER compose, invent, or write ANY Arabic text or transliterated du‘ā’ wording (such as "Allâhumma...", "Allahumma...", "A‘ūdhu...", or "Rabbana...") unless that exact Arabic or transliterated text appears verbatim in the retrieved sources below. Refer to any supplication purely by its English meaning from the verified Hadith (or mention praying two rak'ahs / asking Allah for forgiveness as taught in the Hadith), NEVER guessing transliterated Arabic words from memory.
+- Translate Arabic: Immediately translate any Islamic term in parentheses (e.g., Tawakkul (trust in Allah), Tawbah (repentance)).
 - Verified Sunnah Actions Only: Any action or recommendation you suggest MUST be strictly an authentic, verified Sunnah action explicitly present in the verified Hadith(s) or Qur'an Ayah provided in the prompt. NEVER add generic wellness/self-help tips or unverified practices.
 - Follow-ups: After the paragraph, on a new line write:
 FOLLOW_UPS:
@@ -510,12 +644,12 @@ app.post("/api/sunnah-qa", async (req, res) => {
     const retrievalQuery = [question, moodContext, journalThemes].filter(Boolean).join(" ");
     const sources = await retrievePsychologyHadiths(retrievalQuery, 2);
     const inferredMoodForAyah =
-      /guilt|sin|shame|repent|tawbah|forgive/i.test(retrievalQuery) ? "Guilty"
+      /guilt|sin|shame|repent|tawbah|forgive/i.test(retrievalQuery) ? "Remorseful"
       : /grief|sad|cry|loss|hurt|heartbreak/i.test(retrievalQuery) ? "Grieving"
-      : /angry|anger|mad|temper|frustrat/i.test(retrievalQuery) ? "Angry"
+      : /angry|anger|mad|temper|frustrat/i.test(retrievalQuery) ? "Frustrated"
       : /lonely|alone|isolated/i.test(retrievalQuery) ? "Lonely"
       : /tired|burnout|exhaust|numb|consistent/i.test(retrievalQuery) ? "Exhausted"
-      : /grateful|calm|serene|peace/i.test(retrievalQuery) ? "Grateful"
+      : /grateful|calm|serene|peace/i.test(retrievalQuery) ? "Serene"
       : moodContext || "Anxious";
     const ayahCandidate = getCuratedVersesForMood(inferredMoodForAyah)[0];
 
@@ -534,7 +668,33 @@ app.post("/api/sunnah-qa", async (req, res) => {
       : "";
 
     const userMessage = `${personalLine}User Question: ${question}\n\n${ayahBlock}\n\nVerified Hadiths (use ONLY these):\n${contextBlock}`;
-    const { ok, content, result } = await generateWithFallback(SUNNAH_QA_PROMPT, userMessage);
+    const allowedSourceText = [
+      ...sources.map((s) => `${s.source} ${s.narrator || ""} ${s.translation || ""} ${s.summary || ""}`),
+      ayahBlock,
+    ].join("\n");
+    const allowedArabicText = [
+      ...sources.map((s) => s.arabic || ""),
+      ayahCandidate?.arabic || "",
+    ].join("\n");
+    const allowedVerseKeys = ayahCandidate?.key ? [ayahCandidate.key] : [];
+
+    const { ok, content, result } = await generateVerifiedResponse({
+      systemPrompt: SUNNAH_QA_PROMPT,
+      userMessage,
+      allowedSourceText,
+      allowedArabicText,
+      allowedVerseKeys,
+      buildFallback: () => {
+        const primaryHadith = sources[0];
+        const ayahLine = ayahCandidate
+          ? `Allah reminds us in Surah ${ayahCandidate.source}: "${ayahCandidate.translation}". `
+          : "";
+        const hadithLine = primaryHadith
+          ? `In ${primaryHadith.source}, it is narrated: ${primaryHadith.summary || primaryHadith.translation}`
+          : "Turn back to Allah with sincere Tawbah (repentance) and gentle prayer.";
+        return `${ayahLine}${hadithLine}\nFOLLOW_UPS:\n- How can I stay consistent after returning to prayer?\n- What can I remind myself when shame pulls me away again?`;
+      },
+    });
 
     if (!ok || !content) {
       return res.status(result.status || 502).json({

@@ -20,7 +20,7 @@ export default function TabAyahBanner({ arabic, translation, reference }) {
           dir="rtl"
           lang="ar"
           style={{
-            fontFamily: "'Amiri', 'Playfair Display', serif",
+            fontFamily: "'Amiri', serif",
             fontSize: 20,
             fontWeight: 700,
             lineHeight: 1.55,

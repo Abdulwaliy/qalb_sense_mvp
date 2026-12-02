@@ -18,9 +18,9 @@ export default function StructuredReflection({
       <div style={{ display: "flex", flexDirection: "column", gap: compact ? 10 : 12 }}>
         <p
           style={{
-            fontFamily: "'Playfair Display', Georgia, serif",
-            fontSize: compact ? 13.5 : 14.8,
-            lineHeight: 1.8,
+            fontFamily: "'DM Sans', sans-serif",
+            fontSize: compact ? 13.5 : 14.5,
+            lineHeight: 1.78,
             color: "#1d3129",
             whiteSpace: "pre-line",
             margin: 0,
@@ -162,10 +162,11 @@ export default function StructuredReflection({
               </span>
               <span
                 style={{
-                  fontFamily: "'Playfair Display', Georgia, serif",
-                  fontSize: compact ? 14 : 15,
-                  fontWeight: 600,
-                  color: "#112117",
+                  fontFamily: "'DM Sans', sans-serif",
+                  fontSize: compact ? 13.5 : 14.5,
+                  fontWeight: 700,
+                  letterSpacing: "-0.02em",
+                  color: "#071b12",
                 }}
               >
                 {sec.title}
@@ -188,8 +189,9 @@ export default function StructuredReflection({
           <p
             style={{
               margin: 0,
-              fontFamily: sec.isAnchor ? "'Playfair Display', Georgia, serif" : "'DM Sans', sans-serif",
+              fontFamily: "'DM Sans', sans-serif",
               fontStyle: sec.isAnchor ? "italic" : "normal",
+              fontWeight: sec.isAnchor ? 500 : 400,
               fontSize: compact ? 13 : 13.8,
               lineHeight: 1.7,
               color: sec.isAnchor ? "#123825" : "#283c30",
@@ -262,12 +264,12 @@ export default function StructuredReflection({
               <p
                 style={{
                   margin: "0 0 4px",
-                  fontFamily: "'Playfair Display', serif",
-                  fontSize: compact ? 17 : 19,
+                  fontFamily: "'Amiri', serif",
+                  fontSize: compact ? 18 : 20,
                   lineHeight: 1.75,
                   textAlign: "right",
                   direction: "rtl",
-                  color: "#112117",
+                  color: "#071b12",
                 }}
               >
                 {verifiedAyah.arabic}

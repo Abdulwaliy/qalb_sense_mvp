@@ -9,6 +9,7 @@ import ReflectionModal from "./ReflectionModal.jsx";
 import TabAyahBanner from "./TabAyahBanner.jsx";
 import BottomNav from "./BottomNav.jsx";
 import SanctuaryLock from "./SanctuaryLock.jsx";
+import { AppTopBar } from "./BrandLogo.jsx";
 
 /* ─────────────────────────────────────────
    CONFIG & HELPERS
@@ -310,7 +311,7 @@ function JournalCard({ journal, index, onOpenReflection, compactDate = false }) 
 
       <p
         className="qalb-card-content"
-        style={isDua ? { fontFamily: "'Playfair Display', Georgia, serif", fontStyle: "italic", color: "#123825" } : undefined}
+        style={isDua ? { fontFamily: "'DM Sans', sans-serif", fontStyle: "italic", fontWeight: 500, color: "#123825" } : undefined}
       >
         {preview}
       </p>
@@ -558,24 +559,7 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
 
         <div className="qalb-app">
           {/* ── TOP UTILITY BAR ── */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 20px 0" }}>
-            <a href={getLandingUrl()} style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#167754", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
-              ← QalbSense Home
-            </a>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              {user?.email && <span style={{ fontSize: 11, color: "#718276", letterSpacing: "0.02em" }}>{user.email.split("@")[0]}</span>}
-              <button
-                onClick={logout}
-                style={{
-                  background: "#ffffff", border: "1px solid #d5e0d5", borderRadius: 999,
-                  padding: "5px 12px", fontSize: 10.5, fontWeight: 600, letterSpacing: "0.06em",
-                  textTransform: "uppercase", color: "#586b61", cursor: "pointer",
-                }}
-              >
-                Sign out
-              </button>
-            </div>
-          </div>
+          <AppTopBar landingUrl={getLandingUrl()} user={user} logout={logout} />
 
           {/* ── HEADER ── */}
           <header className="qalb-h-header">
@@ -801,15 +785,15 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
                     <div style={{ padding: "10px 8px", borderRadius: 12, background: "#f8fbf7", border: "1px solid #e3ebe1", textAlign: "center" }}>
-                      <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 20, fontWeight: 600, color: "#1d3129" }}>{scopedJournals.length}</div>
+                      <div style={{ fontFamily: "'DM Sans', sans-serif", fontVariantNumeric: "tabular-nums", fontSize: 20, fontWeight: 800, color: "#071b12", letterSpacing: "-0.02em" }}>{scopedJournals.length}</div>
                       <div style={{ fontSize: 10.5, color: "#586b61", fontWeight: 600 }}>Entries</div>
                     </div>
                     <div style={{ padding: "10px 8px", borderRadius: 12, background: "#eef6f0", border: "1px solid #cde0ce", textAlign: "center" }}>
-                      <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 20, fontWeight: 600, color: "#167754" }}>{totalReflected}</div>
-                      <div style={{ fontSize: 10.5, color: "#167754", fontWeight: 600 }}>Reflected</div>
+                      <div style={{ fontFamily: "'DM Sans', sans-serif", fontVariantNumeric: "tabular-nums", fontSize: 20, fontWeight: 800, color: "#058554", letterSpacing: "-0.02em" }}>{totalReflected}</div>
+                      <div style={{ fontSize: 10.5, color: "#058554", fontWeight: 600 }}>Reflected</div>
                     </div>
                     <div style={{ padding: "10px 8px", borderRadius: 12, background: "#fdf8ec", border: "1px solid #f0dfb5", textAlign: "center" }}>
-                      <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 20, fontWeight: 600, color: "#8c6d23" }}>{totalDuas}</div>
+                      <div style={{ fontFamily: "'DM Sans', sans-serif", fontVariantNumeric: "tabular-nums", fontSize: 20, fontWeight: 800, color: "#8c6d23", letterSpacing: "-0.02em" }}>{totalDuas}</div>
                       <div style={{ fontSize: 10.5, color: "#8c6d23", fontWeight: 600 }}>Du‘ā’s</div>
                     </div>
                   </div>
@@ -916,7 +900,7 @@ const HISTORY_STYLES = `
   .qalb-rule-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
   .qalb-rule { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(22,119,84,0.28), transparent); }
   .qalb-h-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: #167754; margin: 0 0 4px; }
-  .qalb-h-title { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 600; color: #1d3129; margin: 0 0 6px; }
+  .qalb-h-title { font-family: 'DM Sans', sans-serif; font-size: 28px; font-weight: 800; letter-spacing: -0.035em; color: #071b12; margin: 0 0 6px; }
   .qalb-h-subtitle { font-size: 13px; color: #586b61; margin: 0; }
 
   .qalb-sticky-bar { position: sticky; top: 0; z-index: 20; padding: 10px 20px 12px; background: rgba(245, 247, 240, 0.98); border-bottom: 1px solid rgba(215, 226, 214, 0.55); margin-bottom: 12px; }
@@ -964,7 +948,7 @@ const HISTORY_STYLES = `
   .qalb-day-block { display: flex; flex-direction: column; gap: 8px; }
   .qalb-day-header { display: flex; align-items: center; gap: 8px; padding: 2px 2px; }
   .qalb-day-dot { width: 8px; height: 8px; border-radius: 50%; background: #167754; box-shadow: 0 0 0 3px rgba(22, 119, 84, 0.14); flex-shrink: 0; }
-  .qalb-day-title { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 600; color: #1d3129; }
+  .qalb-day-title { font-family: 'DM Sans', sans-serif; font-size: 14.5px; font-weight: 700; letter-spacing: -0.02em; color: #071b12; }
   .qalb-day-count { margin-left: auto; font-size: 10.5px; font-weight: 600; color: #718276; }
   .qalb-day-rail { display: flex; flex-direction: column; gap: 10px; padding-left: 14px; margin-left: 3.5px; border-left: 1.5px solid #dce6db; }
   .qalb-mood-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 14px; background: #ffffff; border: 1px solid #e2e9df; box-shadow: 0 2px 10px rgba(29, 49, 41, 0.03); }
@@ -977,7 +961,7 @@ const HISTORY_STYLES = `
   .qalb-mood-bubble { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .qalb-mood-emoji { font-size: 19px; }
   .qalb-mood-body { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-  .qalb-mood-name { font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 600; }
+  .qalb-mood-name { font-family: 'DM Sans', sans-serif; font-size: 15.5px; font-weight: 700; letter-spacing: -0.02em; }
   .qalb-mood-time-row { display: flex; align-items: center; gap: 6px; }
   .qalb-mood-date { font-size: 12px; color: #586b61; }
   .qalb-mood-time-badge { font-size: 11px; color: #718276; background: #f2f5f0; padding: 2px 8px; border-radius: 99px; font-weight: 500; flex-shrink: 0; }
@@ -998,7 +982,7 @@ const HISTORY_STYLES = `
   @keyframes pulse { 0%, 100% { opacity: 0.2; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
 
   .qalb-empty { text-align: center; padding: 48px 28px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-  .qalb-empty-title { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 600; color: #1d3129; margin: 4px 0 0; }
+  .qalb-empty-title { font-family: 'DM Sans', sans-serif; font-size: 20px; font-weight: 800; letter-spacing: -0.03em; color: #071b12; margin: 4px 0 0; }
   .qalb-empty-sub { font-size: 13.5px; color: #586b61; margin: 0 0 8px; max-width: 280px; line-height: 1.6; }
   .qalb-empty-btn { padding: 11px 22px; border-radius: 12px; background: linear-gradient(135deg, #167754, #125c41); color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 700; box-shadow: 0 4px 16px rgba(22,119,84,0.25); }
 

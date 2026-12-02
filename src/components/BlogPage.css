@@ -1,15 +1,38 @@
 @import url("https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap");
 
 .blog-page {
+  --landing-ink: #112117;
+  --landing-green: #0d5f3f;
+  --landing-green-dark: #07412a;
+  --landing-muted: #384e40;
+  --landing-paper: #f4f6ee;
+  --landing-line: #d1dcce;
   --blog-ink: #112117;
   --blog-green: #0d5f3f;
   --blog-green-dark: #07412a;
   --blog-muted: #2f4437;
   --blog-paper: #f4f6ee;
+  position: relative;
+  overflow-x: clip;
   min-height: 100vh;
   background: var(--blog-paper);
   color: var(--blog-ink);
   font-family: "DM Sans", sans-serif;
+}
+
+.blog-hero,
+.blog-filters,
+.blog-grid,
+.blog-article-wrap,
+.blog-page .landing-footer {
+  position: relative;
+  z-index: 2;
+}
+
+@media (max-width: 1399px) {
+  .blog-term-wide {
+    display: none;
+  }
 }
 
 .blog-page a {
@@ -92,7 +115,7 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 20px;
   width: min(1040px, calc(100% - 48px));
-  margin: 0 auto 80px;
+  margin: 0 auto 128px;
 }
 
 .blog-card {

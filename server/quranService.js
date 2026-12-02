@@ -137,6 +137,9 @@ const MOOD_ALIASES = {
   Angry: "Frustrated",
   Calm: "Serene",
   Tired: "Exhausted",
+  Guilty: "Remorseful",
+  Ashamed: "Remorseful",
+  Depressed: "Grieving",
 };
 
 let cachedToken = null;

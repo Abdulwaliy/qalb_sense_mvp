@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { signUp, login, logout } from "../services/authService.js";
 import { getLandingUrl } from "../utils/domain.js";
+import { BrandLogo } from "./BrandLogo.jsx";
 
 /* ─────────────────────────────────────────
    ICONS
@@ -219,7 +220,9 @@ export default function Auth({ user, initialMode = "login" }) {
       <div className="qalb-auth-root">
         <div className="qalb-bg-pattern" />
         <div className="qalb-glow" />
-        <a className="qalb-auth-home" href={getLandingUrl()}>← Back to QalbSense</a>
+        <a className="qalb-auth-home" href={getLandingUrl()}>
+          <span aria-hidden="true">←</span> Home
+        </a>
 
         <Toast message={toast.message} type={toast.type} visible={toast.visible} />
 
@@ -227,16 +230,9 @@ export default function Auth({ user, initialMode = "login" }) {
 
           {/* ── HEADER ── */}
           <header className="qalb-auth-header">
-            {/* Crescent + star */}
-            <svg width="52" height="52" viewBox="0 0 52 52" className="qalb-auth-emblem">
-              <path d="M26 6C15.5 6 7 14.5 7 25s8.5 19 19 19c-5.5 0-9-4.5-9-10 0-8 5.5-13.5 9-15-4.5-1.5-8.5-.5-12 2C16 12 21 6 26 6z" fill="#39805a" opacity="0.9" />
-              <circle cx="33" cy="12" r="2.5" fill="#39805a" opacity="0.7" />
-              <polygon points="38,18 39.5,22.5 44,22.5 40.5,25 42,29.5 38,27 34,29.5 35.5,25 32,22.5 36.5,22.5" fill="#39805a" opacity="0.5" transform="scale(0.7) translate(17,8)" />
-            </svg>
-
             <div className="qalb-auth-rule-row">
               <div className="qalb-rule" />
-              <span className="qalb-auth-app-label">QalbSense</span>
+              <BrandLogo size={26} wordSize={21} innerFill="#f5f7f0" />
               <div className="qalb-rule" />
             </div>
 
@@ -376,6 +372,7 @@ const STYLES = `
   left: 28px;
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   min-height: 38px;
   padding: 0 15px;
   border: 1px solid #e0e9df;
@@ -434,10 +431,11 @@ const STYLES = `
   background: linear-gradient(90deg, transparent, rgba(61,126,82,0.22), transparent);
 }
 .qalb-auth-title {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 36px; font-weight: 500;
-  color: #1d3129; line-height: 1.2;
-  margin-bottom: 9px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 32px; font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #071b12; line-height: 1.15;
+  margin-bottom: 8px;
 }
 .qalb-auth-subtitle {
   font-family: 'DM Sans', sans-serif;
@@ -554,10 +552,10 @@ const STYLES = `
   margin-bottom: 7px;
 }
 .qalb-auth-ayah {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 16px; font-weight: 500;
-  color: #548267;
-  letter-spacing: 0.04em; direction: rtl;
+  font-family: 'Amiri', serif;
+  font-size: 18px; font-weight: 700;
+  color: #3d6b52;
+  letter-spacing: 0.02em; direction: rtl;
   white-space: nowrap;
 }
 .qalb-auth-ayah-trans {

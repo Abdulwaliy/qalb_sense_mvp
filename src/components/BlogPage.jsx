@@ -5,6 +5,50 @@ import { getPublishedBlogs, recordBlogRead } from "../services/blogService.js";
 import "./LandingPage.css";
 import "./BlogPage.css";
 
+const BLOG_INDEX_TERMS = [
+  { ar: "التزكية", en: "At-Tazkiyah", sub: "Soul Purification", top: "100px", left: "2.5%", deg: "-2deg", type: "emerald" },
+  { ar: "القلب", en: "Al-Qalb", sub: "The Spiritual Heart", top: "112px", right: "2.5%", deg: "2deg" },
+  { ar: "السكينة", en: "As-Sakīnah", sub: "Divine Tranquility", top: "325px", left: "2.5%", deg: "-2deg", type: "gold" },
+  { ar: "المحاسبة", en: "Al-Muḥāsabah", sub: "Mindful Self-Reckoning", top: "338px", right: "2.5%", deg: "2.5deg", type: "emerald" },
+  { ar: "المراقبة", en: "Al-Murāqabah", sub: "Constant Divine Presence", top: "590px", right: "1.5%", deg: "2deg", wideOnly: true },
+  { ar: "الفطرة", en: "Al-Fiṭrah", sub: "Primordial Pure State", top: "760px", left: "1.5%", deg: "-2deg", type: "gold", wideOnly: true },
+  { ar: "الإخلاص", en: "Al-Ikhlāṣ", sub: "Purity of Intention", bottom: "510px", left: "16%", deg: "-2deg", type: "gold" },
+  { ar: "التوكل", en: "At-Tawakkul", sub: "Sacred Reliance on Allah", bottom: "506px", right: "16%", deg: "2deg", type: "emerald" },
+];
+
+const BLOG_ARTICLE_TERMS = [
+  { ar: "التزكية", en: "At-Tazkiyah", sub: "Soul Purification", top: "120px", left: "2.2%", deg: "-2deg", type: "emerald" },
+  { ar: "القلب", en: "Al-Qalb", sub: "The Spiritual Heart", top: "190px", right: "2.2%", deg: "2deg" },
+  { ar: "السكينة", en: "As-Sakīnah", sub: "Divine Tranquility", top: "520px", left: "2.2%", deg: "-2deg", type: "gold" },
+  { ar: "المحاسبة", en: "Al-Muḥāsabah", sub: "Mindful Self-Reckoning", top: "620px", right: "2.2%", deg: "2.5deg", type: "emerald" },
+  { ar: "الإخلاص", en: "Al-Ikhlāṣ", sub: "Purity of Intention", bottom: "570px", left: "2.2%", deg: "-2deg", type: "gold" },
+  { ar: "التوكل", en: "At-Tawakkul", sub: "Sacred Reliance on Allah", bottom: "525px", right: "2.2%", deg: "2deg", type: "emerald" },
+];
+
+function BlogWatermarkLayer({ terms }) {
+  return (
+    <div className="landing-bg-terms blog-bg-terms" aria-hidden="true">
+      {terms.map((term) => (
+        <div
+          key={term.en}
+          className={`landing-term-item ${term.type || ""}${term.wideOnly ? " blog-term-wide" : ""}`}
+          style={{
+            top: term.top || "auto",
+            bottom: term.bottom || "auto",
+            left: term.left || "auto",
+            right: term.right || "auto",
+            transform: `rotate(${term.deg || "0deg"})`,
+          }}
+        >
+          <span className="ar">{term.ar}</span>
+          <span className="en">{term.en}</span>
+          <span className="sub">{term.sub}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function BrandMark() {
   return (
     <span className="landing-brand-mark" aria-hidden="true">
@@ -41,6 +85,28 @@ function BlogFooter() {
     <footer className="landing-footer">
       <div className="landing-footer-inner">
         <div className="landing-footer-top">
+          <nav className="landing-footer-col" aria-label="Explore sections">
+            <span className="landing-footer-heading">Explore</span>
+            <Link to="/#preview">Inside the App</Link>
+            <Link to="/#why">Why QalbSense</Link>
+            <Link to="/#approach">Our Approach</Link>
+            <Link to="/#privacy">Amānah &amp; Privacy</Link>
+          </nav>
+
+          <nav className="landing-footer-col" aria-label="Platform links">
+            <span className="landing-footer-heading">Platform</span>
+            <Link to="/blog">Tazkiyah Blog</Link>
+            <Link to="/waitlist">Join the Waitlist</Link>
+            <Link to="/login">Sign In</Link>
+            <button
+              type="button"
+              className="landing-footer-top-btn"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            >
+              Back to top <span aria-hidden="true">↑</span>
+            </button>
+          </nav>
+
           <div className="landing-footer-brand">
             <Link className="landing-brand" to="/" aria-label="QalbSense home">
               <BrandMark />
@@ -50,31 +116,9 @@ function BlogFooter() {
               Sense your heart. Learn Tazkiyah. Return to Allah.
             </p>
             <p className="landing-footer-desc">
-              Grounded in revelation. Dedicated to healing the heart. An Islamic Personal Development Product by Fitrah.
+              Islamic emotional &amp; heart wellness rooted in revelation. A product by Fitrah.
             </p>
           </div>
-
-          <nav className="landing-footer-col" aria-label="Explore sections">
-            <span className="landing-footer-heading">Explore</span>
-            <Link to="/">Home</Link>
-            <Link to="/#approach">Our Approach</Link>
-            <Link to="/#foundation">Islamic Heritage</Link>
-            <Link to="/#privacy">Amanah & Privacy</Link>
-          </nav>
-
-          <nav className="landing-footer-col" aria-label="Platform links">
-            <span className="landing-footer-heading">Platform</span>
-            <Link to="/blog">Tazkiyah Blog</Link>
-            <Link to="/waitlist">Join the Waitlist</Link>
-            <Link to="/auth">Sign In</Link>
-            <button
-              type="button"
-              className="landing-footer-top-btn"
-              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            >
-              Back to top <span aria-hidden="true">↑</span>
-            </button>
-          </nav>
         </div>
 
         <div className="landing-footer-bottom">
@@ -134,6 +178,7 @@ function BlogPage({ user = null }) {
 
     return (
       <main className="blog-page">
+        <BlogWatermarkLayer terms={BLOG_ARTICLE_TERMS} />
         <BlogHeader />
         <article className="blog-article-wrap">
           <Link className="blog-back-link" to="/blog">
@@ -210,6 +255,7 @@ function BlogPage({ user = null }) {
 
   return (
     <main className="blog-page">
+      <BlogWatermarkLayer terms={BLOG_INDEX_TERMS} />
       <BlogHeader />
 
       <section className="blog-hero">
@@ -218,10 +264,10 @@ function BlogPage({ user = null }) {
         </div>
         <span className="landing-section-kicker">Tazkiyah Journal · Educational Library</span>
         <h1>
-          Essays on <em>Tazkiyat an-Nafs</em> & Islamic Psychology
+          Exploring <em>Tazkiyat an-Nafs</em> &amp; the Islamic Intellectual Tradition
         </h1>
         <p>
-          Explore authentic teachings from the Qur’an, Sunnah, and 14 centuries of Islamic soul-care—written to help the modern Muslim understand and nurture the heart.
+          Explore insights from the Qur’an, authentic Sunnah, and classical Muslim scholarship on the soul, heart, and human condition, presented for the contemporary Muslim.
         </p>
       </section>
 

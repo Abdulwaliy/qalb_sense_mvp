@@ -5,6 +5,7 @@ import { logout } from "../services/authService.js";
 import { getLandingUrl } from "../utils/domain.js";
 import { MOOD_META_MAP, CORE_MOOD_STATES } from "../constants/moods.js";
 import TabAyahBanner from "./TabAyahBanner.jsx";
+import { AppTopBar } from "./BrandLogo.jsx";
 
 /* ─────────────────────────────────────────
    MOOD CONFIG
@@ -274,17 +275,7 @@ export default function MoodHistory({ user }) {
         <div className="qalb-app">
 
           {/* ── TOP UTILITY BAR ── */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 20px 0" }}>
-            <a href={getLandingUrl()} style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#167754", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
-              ← QalbSense Home
-            </a>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              {user?.email && <span style={{ fontSize: 11, color: "#718276", letterSpacing: "0.02em" }}>{user.email.split("@")[0]}</span>}
-              <button onClick={logout} style={{ background: "#ffffff", border: "1px solid #d5e0d5", borderRadius: 999, padding: "5px 12px", fontSize: 10.5, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "#586b61", cursor: "pointer", transition: "all 0.2s" }} onMouseEnter={e => e.target.style.borderColor = "#c0392b"} onMouseLeave={e => e.target.style.borderColor = "#d5e0d5"}>
-                Sign out
-              </button>
-            </div>
-          </div>
+          <AppTopBar landingUrl={getLandingUrl()} user={user} logout={logout} />
 
           {/* ── HEADER ── */}
           <header className="qalb-mh-header">
@@ -524,8 +515,8 @@ const STYLES = `
 .qalb-rule { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #d8e2d5, transparent); }
 .qalb-crescent { animation: shimmer 3s ease-in-out infinite; }
 .qalb-mh-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #167754; margin-bottom: 8px; }
-.qalb-mh-title { font-family: 'Playfair Display', Georgia, serif; font-size: 36px; font-weight: 600; color: #1d3129; line-height: 1.15; margin-bottom: 6px; letter-spacing: -0.02em; }
-.qalb-mh-subtitle { font-family: 'Playfair Display', Georgia, serif; font-size: 15px; font-style: italic; color: #586b61; font-weight: 400; }
+.qalb-mh-title { font-family: 'DM Sans', sans-serif; font-size: 32px; font-weight: 800; color: #071b12; line-height: 1.12; margin-bottom: 6px; letter-spacing: -0.04em; }
+.qalb-mh-subtitle { font-family: 'DM Sans', sans-serif; font-size: 14.5px; font-style: normal; color: #4d685a; font-weight: 500; }
 
 /* Chart card */
 .qalb-chart-card {
@@ -547,7 +538,7 @@ const STYLES = `
 .qalb-legend-row { display: flex; align-items: center; gap: 7px; }
 .qalb-legend-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
 .qalb-legend-name { font-size: 11.5px; color: #1d3129; font-weight: 600; min-width: 82px; }
-.qalb-legend-count { font-family: 'Playfair Display', serif; font-size: 13px; font-weight: 600; color: #718276; min-width: 18px; text-align: right; }
+.qalb-legend-count { font-family: 'DM Sans', sans-serif; font-variant-numeric: tabular-nums; font-size: 12.5px; font-weight: 700; color: #586b61; min-width: 18px; text-align: right; }
 .qalb-legend-bar-track { flex: 1; height: 4px; background: #eef2ec; border-radius: 999px; overflow: hidden; }
 .qalb-legend-bar-fill { height: 100%; border-radius: 999px; transition: width 0.6s ease; opacity: 0.9; }
 
@@ -583,7 +574,7 @@ const STYLES = `
 .qalb-mood-bubble { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .qalb-mood-emoji { font-size: 21px; line-height: 1; }
 .qalb-mood-body { flex: 1; min-width: 0; }
-.qalb-mood-name { font-family: 'Playfair Display', Georgia, serif; font-size: 17px; font-weight: 600; display: block; margin-bottom: 3px; }
+.qalb-mood-name { font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; letter-spacing: -0.02em; display: block; margin-bottom: 3px; }
 .qalb-mood-time-row { display: flex; align-items: center; gap: 6px; }
 .qalb-mood-date { font-size: 11.5px; color: #718276; }
 .qalb-mood-time-badge { font-size: 10.5px; font-weight: 600; color: #167754; background: #eef6f0; border-radius: 6px; padding: 1px 7px; }
@@ -594,7 +585,7 @@ const STYLES = `
 
 /* Empty */
 .qalb-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 60px 32px; text-align: center; }
-.qalb-empty-title { font-family: 'Playfair Display', Georgia, serif; font-size: 22px; font-weight: 600; color: #1d3129; }
+.qalb-empty-title { font-family: 'DM Sans', sans-serif; font-size: 21px; font-weight: 800; letter-spacing: -0.03em; color: #071b12; }
 .qalb-empty-sub { font-size: 14px; color: #586b61; line-height: 1.65; max-width: 250px; font-style: italic; }
 .qalb-empty-btn { margin-top: 8px; padding: 11px 26px; border-radius: 999px; background: linear-gradient(135deg, #167754, #0c533c); color: #ffffff; font-size: 13.5px; font-weight: 600; letter-spacing: 0.02em; text-decoration: none; box-shadow: 0 4px 16px rgba(22, 119, 84, 0.25); transition: all 0.22s; }
 .qalb-empty-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(22, 119, 84, 0.35); }

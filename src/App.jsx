@@ -115,19 +115,20 @@ function App() {
           </div>
           <p dir="rtl" lang="ar" style={{
             margin: "0 0 12px",
-            fontFamily: "'Amiri', 'Playfair Display', serif",
+            fontFamily: "'Amiri', serif",
             fontSize: "28px",
             fontWeight: 700,
             lineHeight: 1.7,
-            color: "#112117",
+            color: "#071b12",
           }}>
             إِلَّا مَنْ أَتَى اللَّهَ بِقَلْبٍ سَلِيمٍ
           </p>
           <p style={{
             margin: "0 0 14px",
-            fontFamily: "'Playfair Display', Georgia, serif",
-            fontSize: "16.5px",
+            fontFamily: "'DM Sans', sans-serif",
+            fontSize: "16px",
             fontStyle: "italic",
+            fontWeight: 500,
             lineHeight: 1.6,
             color: "#24392c",
           }}>

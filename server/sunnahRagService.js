@@ -80,6 +80,15 @@ const PSYCHOLOGY_HADITH_INDEX = [
     summary: "The strong person is not the one who overpowers others, but the one who controls himself when angry.",
   },
   {
+    bookSlug: "abudawud",
+    hadithNumber: "1521",
+    sourceLabel: "Sunan Abi Dawud 1521 · Jami‘ at-Tirmidhi 406 (Sahih)",
+    arabic: "مَا مِنْ رَجُلٍ يُذْنِبُ ذَنْبًا ثُمَّ يَقُومُ فَيَتَطَهَّرُ ثُمَّ يُصَلِّي ثُمَّ يَسْتَغْفِرُ اللَّهَ إِلَّا غَفَرَ اللَّهُ لَهُ",
+    theme: "Returning to Prayer After Sin or Shame (Salat at-Tawbah)",
+    keywords: ["pray", "praying", "prayer", "salah", "wudu", "shame", "ashamed", "guilt", "guilty", "sin", "repent", "tawbah", "forgive", "again", "start", "begin"],
+    summary: "No servant commits a sin, purifies himself (Wudu), prays two rak'ahs, and asks Allah for forgiveness except that Allah forgives him.",
+  },
+  {
     bookSlug: "qudsi40",
     hadithNumber: "34",
     theme: "Guilt, Shame & Boundless Forgiveness",
@@ -235,10 +244,10 @@ export async function retrievePsychologyHadiths(question, topK = 3) {
         theme: item.theme,
         summary: item.summary,
         translation: item.summary,
-        arabic: "",
+        arabic: item.arabic || "",
         narrator: "",
-        source: `${item.bookSlug} ${item.hadithNumber}`,
-        verified: false,
+        source: item.sourceLabel || `${item.bookSlug} ${item.hadithNumber}`,
+        verified: Boolean(item.sourceLabel),
       };
     })
   );

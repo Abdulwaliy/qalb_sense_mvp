@@ -8,6 +8,7 @@ import { getLandingUrl } from "../utils/domain.js";
 import { MOOD_META_MAP } from "../constants/moods.js";
 import TabAyahBanner from "./TabAyahBanner.jsx";
 import BottomNav from "./BottomNav.jsx";
+import { AppTopBar } from "./BrandLogo.jsx";
 
 const QUESTION_BANK = [
   { topic: "Anxiety", moods: ["Anxious", "Overwhelmed", "Doubtful", "Al-Qalaq"], q: "How does Islam view anxiety and overthinking about the future?" },
@@ -246,24 +247,7 @@ export default function SunnahQA({ user }) {
 
         <div className="qalb-app">
           {/* ── TOP UTILITY BAR ── */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 20px 0" }}>
-            <a href={getLandingUrl()} style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#167754", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
-              ← QalbSense Home
-            </a>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              {user?.email && <span style={{ fontSize: 11, color: "#718276" }}>{user.email.split("@")[0]}</span>}
-              <button
-                onClick={logout}
-                style={{
-                  background: "#ffffff", border: "1px solid #d5e0d5", borderRadius: 999,
-                  padding: "5px 12px", fontSize: 10.5, fontWeight: 600, letterSpacing: "0.06em",
-                  textTransform: "uppercase", color: "#586b61", cursor: "pointer",
-                }}
-              >
-                Sign out
-              </button>
-            </div>
-          </div>
+          <AppTopBar landingUrl={getLandingUrl()} user={user} logout={logout} />
 
           {/* ── HEADER ── */}
           <header style={{ padding: "24px 20px 16px", textAlign: "center" }}>
@@ -278,7 +262,7 @@ export default function SunnahQA({ user }) {
             <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.24em", textTransform: "uppercase", color: "#167754", margin: "0 0 4px" }}>
               Prophetic Guidance
             </p>
-            <h1 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: 28, fontWeight: 600, color: "#1d3129", margin: "0 0 6px" }}>
+            <h1 style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 28, fontWeight: 800, letterSpacing: "-0.035em", color: "#071b12", margin: "0 0 6px" }}>
               Ask the Sunnah
             </h1>
             <p style={{ fontSize: 13, color: "#586b61", margin: "0 0 12px", lineHeight: 1.5 }}>

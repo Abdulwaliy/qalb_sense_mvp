@@ -7,20 +7,105 @@ import { encryptText, decryptText, isEncryptedValue } from "../utils/crypto.js";
 
 const REMOTE_API_URL = "https://qalb-sense-mvp.onrender.com";
 
-function getApiBaseUrl() {
-  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;
+async function postWeeklyDigest(baseUrl, payload, timeoutMs = 45000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetch(`${baseUrl}/api/weekly-digest`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      const err = new Error(errData?.error || errData?.details || `Server returned ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+
+    return await res.json();
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw new Error("Weekly mirror took too long to respond. Please try again.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchWeeklyDigestWithFallback(context) {
+  const configuredUrl = import.meta.env.VITE_API_URL;
   const isLocalhost =
     typeof window !== "undefined" &&
     (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-  return isLocalhost ? "http://localhost:5000" : REMOTE_API_URL;
+
+  const callWithRetry = async (baseUrl) => {
+    try {
+      return await postWeeklyDigest(baseUrl, context, 45000);
+    } catch (err) {
+      if (!err.status || err.status >= 502) {
+        await new Promise((r) => setTimeout(r, 2500));
+        return await postWeeklyDigest(baseUrl, context, 45000);
+      }
+      throw err;
+    }
+  };
+
+  if (configuredUrl) {
+    return await callWithRetry(configuredUrl);
+  }
+
+  if (isLocalhost) {
+    try {
+      return await postWeeklyDigest("http://localhost:5000", context, 6000);
+    } catch (localErr) {
+      console.warn("Local weekly digest server unavailable, falling back to remote:", localErr.message);
+    }
+  }
+
+  try {
+    return await callWithRetry(REMOTE_API_URL);
+  } catch (err) {
+    if (err?.message === "Failed to fetch" || err?.name === "TypeError") {
+      throw new Error("Could not reach the weekly mirror server. Please check your internet connection and try again.");
+    }
+    throw err;
+  }
 }
+
+const isLockedPlaceholder = (val) => typeof val === "string" && val.startsWith("🔒");
 
 function toMillis(ts) {
   if (!ts) return 0;
   if (typeof ts.toMillis === "function") return ts.toMillis();
   if (typeof ts.seconds === "number") return ts.seconds * 1000;
+  if (typeof ts._seconds === "number") return ts._seconds * 1000;
+  if (typeof ts === "number") return ts < 1e12 ? ts * 1000 : ts;
   const parsed = new Date(ts).getTime();
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function buildTopMoods(moodDocs = [], reflectionDocs = []) {
+  const counts = {};
+  for (const m of moodDocs) {
+    const label = m.mood || m.coreState;
+    if (label && !isLockedPlaceholder(label)) {
+      counts[label] = (counts[label] || 0) + 1;
+    }
+  }
+  for (const r of reflectionDocs) {
+    if (r.mood && !isLockedPlaceholder(r.mood)) {
+      counts[r.mood] = (counts[r.mood] || 0) + 1;
+    }
+  }
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([mood, count]) => ({ mood, count }));
 }
 
 export function getCurrentWeekKey() {
@@ -45,23 +130,18 @@ export async function retrieveWeeklyContext(userId) {
     getPublishedBlogs().catch(() => []),
   ]);
 
+  const vaultLocked =
+    allMoods.some((m) => isLockedPlaceholder(m.mood)) ||
+    allReflections.some((r) => isLockedPlaceholder(r.text) || isLockedPlaceholder(r.mood));
+
   const weeklyMoods = allMoods.filter((m) => toMillis(m.timestamp || m.createdAt) >= sevenDaysAgo);
   const weeklyReflections = allReflections.filter((r) => toMillis(r.timestamp || r.createdAt) >= sevenDaysAgo);
   const weeklyReads = blogReads.filter((b) => toMillis(b.readAt) >= sevenDaysAgo);
 
-  const moodCounts = {};
-  for (const m of weeklyMoods) {
-    const label = m.mood || m.coreState;
-    if (label) moodCounts[label] = (moodCounts[label] || 0) + 1;
-  }
-  for (const r of weeklyReflections) {
-    if (r.mood) moodCounts[r.mood] = (moodCounts[r.mood] || 0) + 1;
-  }
-
-  const topMoods = Object.entries(moodCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([mood, count]) => ({ mood, count }));
+  const topMoods = buildTopMoods(weeklyMoods, weeklyReflections);
+  const earlierTopMoods = topMoods.length === 0 && allMoods.length + allReflections.length > 0
+    ? buildTopMoods(allMoods, allReflections)
+    : [];
 
   const practicedCount = weeklyReflections.filter((r) => Boolean(r.actionCompleted)).length;
   const readSlugsAllTime = new Set(blogReads.map((b) => b.slug));
@@ -108,20 +188,25 @@ export async function retrieveWeeklyContext(userId) {
 
   const journalSummary = weeklyReflections
     .slice(0, 5)
-    .map((r) => `${r.mood ? `[${r.mood}] ` : ""}${String(r.journalContent || "").slice(0, 140)}`)
+    .filter((r) => !isLockedPlaceholder(r.journalContent))
+    .map((r) => `${r.mood && !isLockedPlaceholder(r.mood) ? `[${r.mood}] ` : ""}${String(r.journalContent || "").slice(0, 140)}`)
     .filter(Boolean)
     .join(" | ");
 
   return {
     weekKey: getCurrentWeekKey(),
+    vaultLocked,
     stats: {
       moodCheckIns: weeklyMoods.length,
       reflectionsCount: weeklyReflections.length,
       sunnahsPracticed: practicedCount,
       blogsReadThisWeek: weeklyReads.length,
       totalBlogsRead: blogReads.length,
+      totalMoodsAllTime: allMoods.length,
+      totalReflectionsAllTime: allReflections.length,
     },
     topMoods,
+    earlierTopMoods,
     readThisWeek: weeklyReads.map((b) => ({ slug: b.slug, title: b.title, category: b.category })),
     readSlugs: Array.from(readSlugsAllTime),
     journalSummary,
@@ -142,20 +227,68 @@ export async function getCachedWeeklyDigest(userId) {
   if (!userId) return null;
   try {
     const weekKey = getCurrentWeekKey();
-    const snap = await getDoc(doc(db, "weeklyDigests", `${userId}_${weekKey}`));
-    if (!snap.exists()) return null;
+    const [snap, liveContext] = await Promise.all([
+      getDoc(doc(db, "weeklyDigests", `${userId}_${weekKey}`)),
+      retrieveWeeklyContext(userId).catch(() => null),
+    ]);
+
+    if (!snap.exists()) {
+      if (!liveContext) return null;
+      const hasAnyActivity =
+        (liveContext.stats?.moodCheckIns || 0) > 0 ||
+        (liveContext.stats?.reflectionsCount || 0) > 0 ||
+        (liveContext.stats?.totalMoodsAllTime || 0) > 0;
+      if (!hasAnyActivity && !liveContext.vaultLocked) return null;
+      return {
+        userId,
+        weekKey,
+        summary: "",
+        stats: liveContext.stats,
+        topMoods: liveContext.topMoods,
+        earlierTopMoods: liveContext.earlierTopMoods,
+        readThisWeek: liveContext.readThisWeek,
+        recommendedBlog: liveContext.recommendedBlogs?.[0] || null,
+        vaultLocked: liveContext.vaultLocked,
+        needsRefresh: true,
+      };
+    }
+
     const data = snap.data();
     const summary = data.summary ? await decryptText(data.summary, userId) : "";
     let topMoods = data.topMoods || [];
+    let vaultLocked = Boolean(liveContext?.vaultLocked) || isLockedPlaceholder(summary);
+
     if (typeof data.encryptedTopMoods === "string" && isEncryptedValue(data.encryptedTopMoods)) {
       try {
         const decMoods = await decryptText(data.encryptedTopMoods, userId);
-        if (decMoods && !decMoods.startsWith("🔒")) {
+        if (decMoods && !isLockedPlaceholder(decMoods)) {
           topMoods = JSON.parse(decMoods);
+        } else {
+          vaultLocked = true;
         }
-      } catch { /* fallback */ }
+      } catch {
+        vaultLocked = true;
+      }
     }
-    return { ...data, summary, topMoods };
+
+    const mergedStats = liveContext?.stats || data.stats || {};
+    const mergedTopMoods = liveContext?.topMoods?.length ? liveContext.topMoods : topMoods;
+    const mergedEarlier = liveContext?.earlierTopMoods || data.earlierTopMoods || [];
+    const staleCounts =
+      liveContext &&
+      ((data.stats?.moodCheckIns || 0) !== (liveContext.stats?.moodCheckIns || 0) ||
+        (data.stats?.reflectionsCount || 0) !== (liveContext.stats?.reflectionsCount || 0));
+
+    return {
+      ...data,
+      summary,
+      stats: mergedStats,
+      topMoods: mergedTopMoods,
+      earlierTopMoods: mergedEarlier,
+      readThisWeek: liveContext?.readThisWeek || data.readThisWeek || [],
+      vaultLocked,
+      needsRefresh: Boolean(staleCounts) || !summary,
+    };
   } catch (err) {
     console.warn("Could not load cached weekly digest:", err.message);
     return null;
@@ -168,57 +301,40 @@ export async function getCachedWeeklyDigest(userId) {
  */
 export async function generateWeeklyDigest(userId) {
   const context = await retrieveWeeklyContext(userId);
-  const baseUrl = getApiBaseUrl();
+  const data = await fetchWeeklyDigestWithFallback(context);
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 35000);
+  const encSummary = await encryptText(data.summary, userId);
+  const encTopMoods = await encryptText(JSON.stringify(context.topMoods || []), userId);
+  const firestorePayload = {
+    userId,
+    weekKey: context.weekKey,
+    summary: encSummary,
+    encryptedTopMoods: encTopMoods,
+    encrypted: isEncryptedValue(encSummary),
+    stats: context.stats,
+    readThisWeek: context.readThisWeek,
+    recommendedBlog: data.recommendedBlog || context.recommendedBlogs[0] || null,
+    retrievalMode: data.retrievalMode || "semantic-vector",
+    updatedAt: serverTimestamp(),
+  };
 
   try {
-    const res = await fetch(`${baseUrl}/api/weekly-digest`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(context),
-      signal: controller.signal,
-    });
-
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData?.error || errData?.details || `Server returned ${res.status}`);
-    }
-
-    const data = await res.json();
-    const encSummary = await encryptText(data.summary, userId);
-    const encTopMoods = await encryptText(JSON.stringify(context.topMoods || []), userId);
-    const firestorePayload = {
-      userId,
-      weekKey: context.weekKey,
-      summary: encSummary,
-      encryptedTopMoods: encTopMoods,
-      encrypted: isEncryptedValue(encSummary),
-      stats: context.stats,
-      readThisWeek: context.readThisWeek,
-      recommendedBlog: data.recommendedBlog || context.recommendedBlogs[0] || null,
-      retrievalMode: data.retrievalMode || "semantic-vector",
-      updatedAt: serverTimestamp(),
-    };
-
-    try {
-      await setDoc(doc(db, "weeklyDigests", `${userId}_${context.weekKey}`), firestorePayload, { merge: true });
-    } catch (saveErr) {
-      console.warn("Could not cache weekly digest:", saveErr.message);
-    }
-
-    return {
-      userId,
-      weekKey: context.weekKey,
-      summary: data.summary,
-      stats: context.stats,
-      topMoods: context.topMoods,
-      readThisWeek: context.readThisWeek,
-      recommendedBlog: data.recommendedBlog || context.recommendedBlogs[0] || null,
-      retrievalMode: data.retrievalMode || "semantic-vector",
-    };
-  } finally {
-    clearTimeout(timer);
+    await setDoc(doc(db, "weeklyDigests", `${userId}_${context.weekKey}`), firestorePayload, { merge: true });
+  } catch (saveErr) {
+    console.warn("Could not cache weekly digest:", saveErr.message);
   }
+
+  return {
+    userId,
+    weekKey: context.weekKey,
+    summary: data.summary,
+    stats: context.stats,
+    topMoods: context.topMoods,
+    earlierTopMoods: context.earlierTopMoods,
+    readThisWeek: context.readThisWeek,
+    recommendedBlog: data.recommendedBlog || context.recommendedBlogs[0] || null,
+    retrievalMode: data.retrievalMode || "semantic-vector",
+    vaultLocked: context.vaultLocked,
+    needsRefresh: false,
+  };
 }
