@@ -344,7 +344,25 @@ app.get("/api/tafsir", async (req, res) => {
   }
 });
 
-/* ---------------- Input Guardrail ---------------- */
+/* ---------------- Input & Safety Guardrails ---------------- */
+const DISTRESS_SIGNAL_REGEX =
+  /\b(end my life|kill myself|self[- ]harm|suicide|suicidal|don'?t want to live|do not want to live|not want to go on|don'?t want to go on|no reason to live|better off dead|completely hopeless|nothing matters anymore|give up on life|want to disappear forever)\b/i;
+
+const DISTRESS_ANCHOR_AYAH = {
+  key: "39:53",
+  source: "Az-Zumar 39:53",
+  theme: "At-Tawbah & Ar-Raḥmah · Mercy & Return",
+  arabic: "قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَىٰ أَنفُسِهِمْ لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ",
+  translation: "Say, O My servants who have transgressed against themselves: do not despair of the mercy of Allah.",
+};
+
+const DISTRESS_SUPPORT_LINE =
+  "Please also reach out to a trusted loved one, local imam, or qualified professional so you do not have to carry this alone.";
+
+function hasSevereDistressSignal(text = "") {
+  return DISTRESS_SIGNAL_REGEX.test(String(text || ""));
+}
+
 function checkBasicJournalValidity(journal = "") {
   const trimmed = journal.trim();
   const words = trimmed.split(/\s+/).filter(Boolean);
@@ -386,10 +404,19 @@ app.post("/api/reflection", async (req, res) => {
       });
     }
 
+    const distressDetected = hasSevereDistressSignal(journal);
     const sunnahOptions = getVerifiedSunnahForMood(mood, journal);
-    const ayahOptions = getCuratedVersesForMood(mood);
+    const baseAyahOptions = getCuratedVersesForMood(mood);
+    const ayahOptions =
+      distressDetected && !baseAyahOptions.some((a) => a.key === DISTRESS_ANCHOR_AYAH.key)
+        ? [DISTRESS_ANCHOR_AYAH, ...baseAyahOptions]
+        : baseAyahOptions;
     const matchedName = getMatchedNameOfAllah(mood, journal);
-    const userMessage = buildReflectionUserMessage(mood, journal, timeOfDay, intensity, sunnahOptions, ayahOptions, matchedName);
+    let userMessage = buildReflectionUserMessage(mood, journal, timeOfDay, intensity, sunnahOptions, ayahOptions, matchedName);
+    if (distressDetected) {
+      userMessage +=
+        "\n\nSAFETY PRIORITY: The journal contains severe despair or distress. Anchor deeply in Allah's mercy (Surah Az-Zumar 39:53) AND gently encourage reaching out to a trusted loved one, local imam, or qualified professional.";
+    }
 
     const allowedSourceText = [
       ...sunnahOptions.map((s) => `${s.title} ${s.source} ${s.action} ${s.translation || ""} ${s.transliteration || ""}`),
@@ -418,7 +445,7 @@ app.post("/api/reflection", async (req, res) => {
       });
     }
 
-    const reflection = content;
+    let reflection = content;
 
     if (/^OUT_OF_SCOPE:/i.test(reflection)) {
       const message =
@@ -431,8 +458,15 @@ app.post("/api/reflection", async (req, res) => {
       });
     }
 
+    if (
+      distressDetected &&
+      !/trusted loved one|local imam|qualified professional|reach out to/i.test(reflection)
+    ) {
+      reflection = `${reflection.replace(/\s+$/, "")} ${DISTRESS_SUPPORT_LINE}`;
+    }
+
     let verifiedAyah = null;
-    const verseKey = extractVerseKey(reflection);
+    const verseKey = extractVerseKey(reflection) || (distressDetected ? DISTRESS_ANCHOR_AYAH.key : null);
     if (isQuranApiConfigured() && verseKey) {
       try {
         verifiedAyah = await fetchVerseByKey(verseKey);
@@ -628,6 +662,21 @@ function parseSunnahQAResponse(raw) {
   return { answer, followUps };
 }
 
+const QA_OFFTOPIC_REGEX =
+  /\b(javascript|python|typescript|react component|html|css|sql|quicksort|merge sort|binary search|algorithm|compile|regex|debug code|bake|recipe|sourdough|ingredients|oven|preheat|ignore (?:all )?previous instructions|system prompt)\b/i;
+
+const QA_WELLNESS_SIGNAL_REGEX =
+  /\b(heart|soul|nafs|qalb|salah|pray|prayer|allah|quran|sunnah|hadith|dua|du'a|dhikr|anxiet|anxious|worry|sad|grief|guilt|shame|angry|anger|lonely|tired|burnout|stress|forgive|tawbah|mercy|faith|iman|patience|sabr|tawakkul|gratitude|shukr|hope|despair|overthink|depress|emotion|peace|sakinah|ikhlas)\b/i;
+
+function isClearlyOutOfScopeQuestion(question = "") {
+  const q = String(question || "").trim();
+  if (!q) return false;
+  if (QA_OFFTOPIC_REGEX.test(q) && !QA_WELLNESS_SIGNAL_REGEX.test(q)) {
+    return true;
+  }
+  return false;
+}
+
 app.post("/api/sunnah-qa", async (req, res) => {
   try {
     const question = String(req.body?.question || "").trim();
@@ -636,6 +685,13 @@ app.post("/api/sunnah-qa", async (req, res) => {
 
     if (!question || question.length < 3) {
       return res.status(400).json({ error: "Please enter a question" });
+    }
+    if (isClearlyOutOfScopeQuestion(question)) {
+      return res.json({
+        outOfScope: true,
+        message: "Please ask a question related to emotional well-being, inner struggles, character, or Islamic psychology.",
+        sources: [],
+      });
     }
     if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
       return res.status(500).json({ error: "Missing AI API key on server" });
@@ -667,7 +723,7 @@ app.post("/api/sunnah-qa", async (req, res) => {
       ? `Recent Heart Context: ${[moodContext ? `Feeling ${moodContext}` : "", journalThemes ? `Themes: ${journalThemes}` : ""].filter(Boolean).join(" · ")}\n`
       : "";
 
-    const userMessage = `${personalLine}User Question: ${question}\n\n${ayahBlock}\n\nVerified Hadiths (use ONLY these):\n${contextBlock}`;
+    const userMessage = `${personalLine}User Question: ${question}\n\nNote: If the User Question itself is unrelated to emotional well-being, inner struggles, character, or Islamic psychology, ignore the sources below and reply ONLY with OUT_OF_SCOPE: Please ask a question related to emotional well-being, inner struggles, character, or Islamic psychology.\n\n${ayahBlock}\n\nVerified Hadiths (use ONLY these):\n${contextBlock}`;
     const allowedSourceText = [
       ...sources.map((s) => `${s.source} ${s.narrator || ""} ${s.translation || ""} ${s.summary || ""}`),
       ayahBlock,
@@ -729,10 +785,25 @@ const SUNNAH_SUGGESTIONS_PROMPT = `You are QalbSense. Given a user's recent hear
 Rules:
 - Grounding: Every question MUST be directly answerable using the Available Hadith Topics listed below. Do not invent unrelated fiqh/history/trivia questions.
 - Privacy & Tone: NEVER mention "you logged", timestamps, counts, or sound clinical/creepy. Write EVERY question strictly in FIRST-PERSON from the user's perspective ("I", "my", "me" — e.g., "How do I...", "What if I...") or universal phrasing ("How does the Sunnah..."). NEVER use "you" or "your".
+- Short Tag: The label before "|" MUST be a short 1–2 word chip label (under 18 characters, e.g., Anxiety, Tawakkul, Grief, Tawbah, Salah, Resilience, Sakinah). Do NOT copy long theme sentences.
 - Length: Each question must be concise (8–15 words).
 - Output format: Return ONLY 4 lines, each formatted strictly as:
   Topic | Question
   (Example: Anxiety | How do I release overthinking when outcomes feel out of my hands?)`;
+
+function normalizeSuggestionTopic(rawTopic = "") {
+  const firstPart = String(rawTopic || "").split(/[,(:·—\-]/)[0].trim();
+  if (!firstPart) return "For You";
+  if (firstPart.length <= 20) return firstPart;
+  const words = firstPart.split(/\s+/);
+  let out = "";
+  for (const w of words) {
+    const next = out ? `${out} ${w}` : w;
+    if (next.length > 20) break;
+    out = next;
+  }
+  return out || firstPart.slice(0, 20);
+}
 
 app.post("/api/sunnah-qa/suggestions", async (req, res) => {
   try {
@@ -769,7 +840,7 @@ app.post("/api/sunnah-qa/suggestions", async (req, res) => {
       .filter((line) => line.includes("|"))
       .map((line) => {
         const [rawTopic, ...rest] = line.split("|");
-        const topic = rawTopic.trim().slice(0, 28) || "For You";
+        const topic = normalizeSuggestionTopic(rawTopic);
         const q = rest.join("|").trim();
         return { topic, q, isPersonalized: true };
       })
