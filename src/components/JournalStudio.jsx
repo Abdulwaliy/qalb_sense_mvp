@@ -188,34 +188,47 @@ export default function JournalStudio({ user }) {
 
   // Keep latest mood synced & saved to Firestore when changed inside JournalStudio
   const [lastLoggedMoodId, setLastLoggedMoodId] = useState(null);
+  const [pendingMoodForIntensity, setPendingMoodForIntensity] = useState("");
+
+  useEffect(() => {
+    if (!pendingMoodForIntensity) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setPendingMoodForIntensity("");
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pendingMoodForIntensity]);
 
   const handleSelectMoodPill = (moodLabel) => {
-    setSelectedMood(moodLabel);
-    setSelectedIntensity("");
-    setLastLoggedMoodId(null);
-    // Keep mood picker open so user picks intensity before saving
+    setPendingMoodForIntensity(moodLabel);
   };
 
   const handleSelectIntensity = async (intensityLabel) => {
+    const targetMood = pendingMoodForIntensity || selectedMood;
+    if (!targetMood) return;
+    const isSameMoodUpdate = targetMood === selectedMood && Boolean(lastLoggedMoodId);
+
+    setSelectedMood(targetMood);
     setSelectedIntensity(intensityLabel);
-    if (!selectedMood) return;
+    setPendingMoodForIntensity("");
     setShowMoodPicker(false);
+
     try {
       localStorage.setItem(
         latestMoodStorageKey,
-        JSON.stringify({ mood: selectedMood, intensity: intensityLabel, timestamp: Date.now() })
+        JSON.stringify({ mood: targetMood, intensity: intensityLabel, timestamp: Date.now() })
       );
     } catch { /* ignore */ }
 
     if (user?.uid) {
       try {
-        if (lastLoggedMoodId) {
+        if (isSameMoodUpdate) {
           await updateMoodNote(lastLoggedMoodId, intensityLabel, user.uid);
         } else {
-          const id = await logMood(user.uid, selectedMood, intensityLabel);
+          const id = await logMood(user.uid, targetMood, intensityLabel);
           setLastLoggedMoodId(id);
         }
-        showToast(`Saved: ${selectedMood} · ${intensityLabel}`);
+        showToast(`Saved: ${targetMood} · ${intensityLabel}`);
       } catch (err) {
         console.error(err);
         showToast("Could not save mood to history", "amber");
@@ -377,6 +390,7 @@ export default function JournalStudio({ user }) {
   };
 
   const activeMoodObj = MOOD_OPTIONS.find((m) => m.label === selectedMood);
+  const pendingMoodObj = MOOD_OPTIONS.find((m) => m.label === pendingMoodForIntensity);
 
   return (
     <>
@@ -435,7 +449,20 @@ export default function JournalStudio({ user }) {
                   }}>
                     <span>{activeMoodObj.emoji}</span>
                     <span>{activeMoodObj.label}</span>
-                    {selectedIntensity && <span style={{ opacity: 0.75, fontSize: 11 }}>· {selectedIntensity}</span>}
+                    {selectedIntensity && (
+                      <button
+                        type="button"
+                        onClick={() => setPendingMoodForIntensity(activeMoodObj.label)}
+                        title="Adjust intensity"
+                        style={{
+                          background: "transparent", border: "none", padding: 0, margin: 0,
+                          color: "inherit", opacity: 0.78, fontSize: 11, fontWeight: 600,
+                          cursor: "pointer", fontFamily: "inherit",
+                        }}
+                      >
+                        · {selectedIntensity}
+                      </button>
+                    )}
                   </span>
                 ) : (
                   <span style={{ fontSize: 12, color: "#718276", fontStyle: "italic" }}>Not selected yet</span>
@@ -489,26 +516,6 @@ export default function JournalStudio({ user }) {
                       </div>
                     );
                   })}
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10 }}>
-                  <span style={{ fontSize: 10.5, color: selectedMood && !selectedIntensity ? "#167754" : "#718276", fontWeight: 700 }}>
-                    {selectedMood && !selectedIntensity ? "Pick intensity to save:" : "Intensity:"}
-                  </span>
-                  {INTENSITY_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.label}
-                      type="button"
-                      onClick={() => handleSelectIntensity(opt.label)}
-                      style={{
-                        padding: "3px 9px", borderRadius: 999, fontSize: 11, fontWeight: 600, cursor: "pointer",
-                        background: selectedIntensity === opt.label ? "#167754" : "#f4f7f2",
-                        color: selectedIntensity === opt.label ? "#ffffff" : "#4b6155",
-                        border: "1px solid transparent",
-                      }}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
                 </div>
               </div>
             )}
@@ -811,6 +818,103 @@ export default function JournalStudio({ user }) {
                       New Check-in
                     </button>
                   </div>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )}
+
+          {/* ── PICK INTENSITY POP-UP MODAL ── */}
+          {pendingMoodForIntensity && createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="journal-intensity-popup-title"
+              onClick={() => setPendingMoodForIntensity("")}
+              style={{
+                position: "fixed", inset: 0, zIndex: 10000,
+                background: "rgba(18, 36, 28, 0.48)", overscrollBehavior: "contain",
+                display: "flex", alignItems: "center", justifyContent: "center", padding: "16px",
+              }}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: "100%", maxWidth: 380,
+                  borderRadius: 22, background: "#ffffff", border: "1px solid #d7e3d8",
+                  boxShadow: "0 24px 60px rgba(15, 38, 28, 0.26)", padding: "20px",
+                  position: "relative",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 14 }}>
+                  <span style={{
+                    display: "inline-flex", alignItems: "center", gap: 6,
+                    padding: "4px 11px", borderRadius: 999,
+                    background: pendingMoodObj?.bg || "#eef6f0",
+                    border: `1px solid ${pendingMoodObj?.border || "#bfdeca"}`,
+                    color: pendingMoodObj?.color || "#167754",
+                    fontSize: 12, fontWeight: 700,
+                  }}>
+                    <span>{pendingMoodObj?.emoji || "🌿"}</span>
+                    <span>{pendingMoodForIntensity}</span>
+                    {pendingMoodObj?.sub && (
+                      <span style={{ opacity: 0.72, fontWeight: 600 }}>· {pendingMoodObj.sub}</span>
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPendingMoodForIntensity("")}
+                    aria-label="Close intensity popup"
+                    style={{
+                      width: 30, height: 30, borderRadius: 999,
+                      border: "1px solid #dce6dc", background: "#f7faf7", color: "#3d5247",
+                      fontSize: 15, fontWeight: 600, cursor: "pointer",
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <h3
+                  id="journal-intensity-popup-title"
+                  style={{
+                    margin: "0 0 4px", fontFamily: "'DM Sans', sans-serif",
+                    fontSize: 18, fontWeight: 700, letterSpacing: "-0.025em", color: "#071b12",
+                  }}
+                >
+                  How heavy is {pendingMoodForIntensity}?
+                </h3>
+                <p style={{ margin: "0 0 14px", fontSize: 12.5, color: "#586b61" }}>
+                  Choose the intensity that matches how it feels right now.
+                </p>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {INTENSITY_OPTIONS.map((opt) => {
+                    const active = pendingMoodForIntensity === selectedMood && selectedIntensity === opt.label;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => handleSelectIntensity(opt.label)}
+                        style={{
+                          display: "flex", alignItems: "center", justifyContent: "space-between",
+                          width: "100%", padding: "12px 14px", borderRadius: 14,
+                          border: active ? "1.5px solid #167754" : "1px solid #dce6dc",
+                          background: active ? "#eef6f0" : "#f9fbf8",
+                          color: "#1d3129", cursor: "pointer", textAlign: "left",
+                          transition: "all 0.16s ease",
+                        }}
+                      >
+                        <span style={{ fontSize: 13.5, fontWeight: 700, color: active ? "#167754" : "#1d3129" }}>
+                          {opt.label}
+                        </span>
+                        <span style={{ fontSize: 12, color: "#5f7367", fontWeight: 500 }}>
+                          {opt.hint}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>,
