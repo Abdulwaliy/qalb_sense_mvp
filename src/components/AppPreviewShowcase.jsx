@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { BrandLogo } from "./BrandLogo.jsx";
 
@@ -42,116 +43,68 @@ const APP_CAPABILITIES = [
 
 export default function AppPreviewShowcase() {
   const [activeTab, setActiveTab] = useState("home");
+  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
 
   const activeIdx = Math.max(0, APP_CAPABILITIES.findIndex((c) => c.id === activeTab));
   const activeCap = APP_CAPABILITIES[activeIdx];
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth > 820) setMobilePreviewOpen(false);
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setMobilePreviewOpen(false);
+    };
+    window.addEventListener("resize", handleResize);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  const handleSelectStep = (tabId) => {
+    setActiveTab(tabId);
+    if (typeof window !== "undefined" && window.innerWidth <= 820) {
+      setMobilePreviewOpen(true);
+    }
+  };
 
   const handleStep = (dir) => {
     const nextIdx = (activeIdx + dir + APP_CAPABILITIES.length) % APP_CAPABILITIES.length;
     setActiveTab(APP_CAPABILITIES[nextIdx].id);
   };
 
-  return (
-    <section id="preview" className="landing-preview-section">
-      <div className="landing-showcase-shell">
-        <div className="landing-showcase-glow" aria-hidden="true" />
-
-        {/* Section Header */}
-        <div className="landing-showcase-header">
-          <span className="landing-section-kicker" style={{ color: "#8de3b1" }}>
-            Inside the App
+  const phoneSnapshotContent = (
+    <div className="landing-phone-bezel">
+      {/* Real App Top Utility Bar (Dashboard / JournalStudio / ReflectionHistory) */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "12px 16px",
+          borderBottom: "1px solid #e2e9df",
+          background: "#f5f7f0",
+          fontSize: 10.5,
+        }}
+      >
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+          <span style={{ fontWeight: 700, color: "#058554" }} aria-hidden="true">←</span>
+          <BrandLogo size={15} wordSize={12.5} innerFill="#f5f7f0" />
+        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ color: "#718276" }}>ahmad</span>
+          <span style={{ background: "#ffffff", border: "1px solid #d5e0d5", borderRadius: 999, padding: "2px 8px", fontSize: 9.5, fontWeight: 600, color: "#586b61", textTransform: "uppercase" }}>
+            Sign out
           </span>
-          <h2>
-            Four quiet steps from <em>heavy to anchored.</em>
-          </h2>
-          <p>
-            A faithful look at the actual QalbSense screens—from your daily heart check-in to reflections, history, and Sunnah Q&amp;A.
-          </p>
         </div>
+      </div>
 
-        {/* 2-Column Interactive Stage */}
-        <div className="landing-showcase-grid">
-          {/* Left: Interactive Step Cards + Quick Controls */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {APP_CAPABILITIES.map((cap) => {
-              const isHighlighted = activeTab === cap.id;
-              return (
-                <button
-                  key={cap.id}
-                  type="button"
-                  aria-pressed={isHighlighted}
-                  onClick={() => setActiveTab(cap.id)}
-                  className={`landing-cap-card${isHighlighted ? " active" : ""}`}
-                >
-                  <div className="landing-cap-top">
-                    <span className="landing-cap-pill">
-                      {cap.num} · {cap.tag}
-                    </span>
-                    <span className="landing-cap-arrow" aria-hidden="true">
-                      {isHighlighted ? "Viewing →" : "View →"}
-                    </span>
-                  </div>
-                  <div className="landing-cap-title">{cap.title}</div>
-                  <p className="landing-cap-desc">{cap.desc}</p>
-                </button>
-              );
-            })}
-
-            <div className="landing-showcase-actions">
-              <div className="landing-showcase-stepper" aria-label="Screen navigation controls">
-                <button
-                  type="button"
-                  onClick={() => handleStep(-1)}
-                  aria-label="Previous app screen"
-                >
-                  ←
-                </button>
-                <span>{activeCap.num} / 04</span>
-                <button
-                  type="button"
-                  onClick={() => handleStep(1)}
-                  aria-label="Next app screen"
-                >
-                  →
-                </button>
-              </div>
-              <Link className="landing-showcase-cta" to="/waitlist">
-                Get Early Access <span aria-hidden="true">→</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Right: Sleek Bezel Phone Frame Showing Exact App Screens */}
-          <div className="landing-phone-stage">
-            <div className="landing-phone-bezel">
-              {/* Real App Top Utility Bar (Dashboard / JournalStudio / ReflectionHistory) */}
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "12px 16px",
-                  borderBottom: "1px solid #e2e9df",
-                  background: "#f5f7f0",
-                  fontSize: 10.5,
-                }}
-              >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                  <span style={{ fontWeight: 700, color: "#058554" }} aria-hidden="true">←</span>
-                  <BrandLogo size={15} wordSize={12.5} innerFill="#f5f7f0" />
-                </span>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <span style={{ color: "#718276" }}>ahmad</span>
-                  <span style={{ background: "#ffffff", border: "1px solid #d5e0d5", borderRadius: 999, padding: "2px 8px", fontSize: 9.5, fontWeight: 600, color: "#586b61", textTransform: "uppercase" }}>
-                    Sign out
-                  </span>
-                </div>
-              </div>
-
-              {/* App Screen Snapshot Body */}
-              <div style={{ padding: "14px 14px 16px", minHeight: 416 }}>
-                {/* ── 01. HOME (Dashboard.jsx) ── */}
-                {activeTab === "home" && (
+      {/* App Screen Snapshot Body */}
+      <div style={{ padding: "14px 14px 16px", minHeight: 416 }}>
+        {/* ── 01. HOME (Dashboard.jsx) ── */}
+        {activeTab === "home" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     <div style={{ textAlign: "center", paddingBottom: 2 }}>
                       <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.2em", textTransform: "uppercase", color: "#167754" }}>
@@ -235,28 +188,28 @@ export default function AppPreviewShowcase() {
                     </div>
 
                     {/* Current Mood Context Bar */}
-                    <div style={{ padding: "9px 12px", borderRadius: 14, background: "#ffffff", border: "1px solid #e2e9df", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                        <span style={{ fontSize: 9.5, fontWeight: 700, textTransform: "uppercase", color: "#718276" }}>Heart State:</span>
-                        <span style={{ padding: "3px 9px", borderRadius: 999, background: "#eef6f0", border: "1px solid #bfdeca", color: "#167754", fontSize: 10.5, fontWeight: 600 }}>
+                    <div style={{ padding: "8px 10px", borderRadius: 14, background: "#ffffff", border: "1px solid #e2e9df", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                        <span style={{ fontSize: 8.5, fontWeight: 700, textTransform: "uppercase", color: "#718276", whiteSpace: "nowrap" }}>Heart State:</span>
+                        <span style={{ padding: "2px 7px", borderRadius: 999, background: "#eef6f0", border: "1px solid #bfdeca", color: "#167754", fontSize: 9.5, fontWeight: 600, whiteSpace: "nowrap" }}>
                           🍂 Discouraged · Moderate
                         </span>
                       </div>
-                      <span style={{ border: "1px solid #d5e0d5", borderRadius: 999, padding: "2px 8px", fontSize: 9.5, fontWeight: 600, color: "#167754" }}>
+                      <span style={{ border: "1px solid #d5e0d5", borderRadius: 999, padding: "2px 7px", fontSize: 8.5, fontWeight: 600, color: "#167754", whiteSpace: "nowrap", flexShrink: 0 }}>
                         Change mood
                       </span>
                     </div>
 
                     {/* Muhasabah Journal Card */}
                     <div style={{ padding: 12, borderRadius: 16, background: "#ffffff", border: "1px solid #e2e9df" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6 }}>
                         <div>
                           <div style={{ fontSize: 12, fontWeight: 700, color: "#1d3129" }}>Muhāsabah Journal</div>
                           <div style={{ fontSize: 10, color: "#586b61" }}>Guided reflection for feeling discouraged</div>
                         </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ padding: "3px 8px", borderRadius: 999, background: "#f2f7f3", border: "1px solid #cfe0d3", color: "#167754", fontSize: 10, fontWeight: 600 }}>🎙 Speak</span>
-                          <span style={{ fontSize: 9.5, fontWeight: 700, color: "#167754" }}>HISTORY →</span>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+                          <span style={{ padding: "3px 7px", borderRadius: 999, background: "#f2f7f3", border: "1px solid #cfe0d3", color: "#167754", fontSize: 9.5, fontWeight: 600, whiteSpace: "nowrap" }}>🎙 Speak</span>
+                          <span style={{ fontSize: 9, fontWeight: 700, color: "#167754", whiteSpace: "nowrap" }}>HISTORY →</span>
                         </div>
                       </div>
 
@@ -488,10 +441,136 @@ export default function AppPreviewShowcase() {
                   );
                 })}
               </div>
+    </div>
+  );
+
+  return (
+    <section id="preview" className="landing-preview-section">
+      <div className="landing-showcase-shell">
+        <div className="landing-showcase-glow" aria-hidden="true" />
+
+        {/* Section Header */}
+        <div className="landing-showcase-header">
+          <span className="landing-section-kicker" style={{ color: "#8de3b1" }}>
+            Inside the App
+          </span>
+          <h2>
+            Four quiet steps from <em>heavy to anchored.</em>
+          </h2>
+          <p>
+            A faithful look at the actual QalbSense screens—from your daily heart check-in to reflections, history, and Sunnah Q&amp;A.
+          </p>
+        </div>
+
+        {/* 2-Column Interactive Stage */}
+        <div className="landing-showcase-grid">
+          {/* Left: Interactive Step Cards + Quick Controls */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {APP_CAPABILITIES.map((cap) => {
+              const isHighlighted = activeTab === cap.id;
+              return (
+                <button
+                  key={cap.id}
+                  type="button"
+                  aria-pressed={isHighlighted}
+                  onClick={() => handleSelectStep(cap.id)}
+                  className={`landing-cap-card${isHighlighted ? " active" : ""}`}
+                >
+                  <div className="landing-cap-top">
+                    <span className="landing-cap-pill">
+                      {cap.num} · {cap.tag}
+                    </span>
+                    <span className="landing-cap-arrow" aria-hidden="true">
+                      <span className="desktop-arrow-label">{isHighlighted ? "Viewing →" : "View →"}</span>
+                      <span className="mobile-arrow-label">Preview screen ↗</span>
+                    </span>
+                  </div>
+                  <div className="landing-cap-title">{cap.title}</div>
+                  <p className="landing-cap-desc">{cap.desc}</p>
+                </button>
+              );
+            })}
+
+            <div className="landing-showcase-actions">
+              <div className="landing-showcase-stepper" aria-label="Screen navigation controls">
+                <button
+                  type="button"
+                  onClick={() => handleStep(-1)}
+                  aria-label="Previous app screen"
+                >
+                  ←
+                </button>
+                <span>{activeCap.num} / 04</span>
+                <button
+                  type="button"
+                  onClick={() => handleStep(1)}
+                  aria-label="Next app screen"
+                >
+                  →
+                </button>
+              </div>
+              <Link className="landing-showcase-cta" to="/waitlist">
+                Get Early Access <span aria-hidden="true">→</span>
+              </Link>
             </div>
+          </div>
+
+          {/* Right: Sleek Bezel Phone Frame Showing Exact App Screens (inline on desktop; pop-out on mobile) */}
+          <div className="landing-phone-stage">
+            {phoneSnapshotContent}
           </div>
         </div>
       </div>
+
+      {/* Mobile Step Snapshot Pop-Out */}
+      {mobilePreviewOpen && createPortal(
+        <div
+          className="landing-phone-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`App snapshot: ${activeCap.title}`}
+          onClick={() => setMobilePreviewOpen(false)}
+        >
+          <div className="landing-phone-modal-shell" onClick={(e) => e.stopPropagation()}>
+            <div className="landing-phone-modal-bar">
+              <span className="landing-phone-modal-badge">
+                {activeCap.num} · {activeCap.tag}
+              </span>
+              <div className="landing-phone-modal-controls">
+                <button
+                  type="button"
+                  onClick={() => handleStep(-1)}
+                  aria-label="Previous app screen"
+                  className="landing-phone-modal-step"
+                >
+                  ←
+                </button>
+                <span className="landing-phone-modal-count">{activeCap.num} / 04</span>
+                <button
+                  type="button"
+                  onClick={() => handleStep(1)}
+                  aria-label="Next app screen"
+                  className="landing-phone-modal-step"
+                >
+                  →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobilePreviewOpen(false)}
+                  aria-label="Close app snapshot"
+                  className="landing-phone-modal-close"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div className="landing-phone-modal-body">
+              {phoneSnapshotContent}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </section>
   );
 }

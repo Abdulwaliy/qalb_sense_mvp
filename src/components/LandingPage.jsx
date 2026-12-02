@@ -83,7 +83,18 @@ const HEART_CARDS = [
 
 function LandingPage() {
   const [whyMode, setWhyMode] = useState("struggle");
+  const [mobileCardIdx, setMobileCardIdx] = useState(0);
   const isCure = whyMode === "cure";
+
+  const stepFlashcard = (dir) => {
+    setMobileCardIdx((prev) => (prev + dir + HEART_CARDS.length) % HEART_CARDS.length);
+  };
+
+  const handleFlashcardFlip = () => {
+    if (typeof window !== "undefined" && window.innerWidth <= 820) {
+      setWhyMode((prev) => (prev === "struggle" ? "cure" : "struggle"));
+    }
+  };
 
   return (
     <main className="landing-page">
@@ -254,15 +265,64 @@ function LandingPage() {
           {HEART_CARDS.map((card, i) => (
             <article
               key={i}
-              className={`landing-problem-card${isCure ? " solution" : ""}`}
+              onClick={handleFlashcardFlip}
+              className={`landing-problem-card${isCure ? " solution" : ""}${i === mobileCardIdx ? " mobile-active" : ""}`}
             >
-              <span className="landing-problem-tag">
-                {isCure ? card.cureTag : card.struggleTag}
-              </span>
+              <div className="landing-problem-top">
+                <span className="landing-problem-tag">
+                  {isCure ? card.cureTag : card.struggleTag}
+                </span>
+                <span className="landing-flashcard-flip-hint" aria-hidden="true">
+                  Tap to flip ↻
+                </span>
+              </div>
               <h3>{isCure ? card.cureTitle : card.struggleTitle}</h3>
               <p>{isCure ? card.cureText : card.struggleText}</p>
             </article>
           ))}
+        </div>
+
+        {/* Mobile Flashcard Navigation */}
+        <div className="landing-flashcard-nav" aria-label="Flashcard navigation">
+          <button
+            type="button"
+            className="landing-flashcard-step"
+            onClick={() => stepFlashcard(-1)}
+            aria-label="Previous card"
+          >
+            ←
+          </button>
+          <div className="landing-flashcard-dots" role="tablist" aria-label="Choose card">
+            {HEART_CARDS.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                role="tab"
+                aria-selected={i === mobileCardIdx}
+                aria-label={`Card ${i + 1} of ${HEART_CARDS.length}`}
+                className={i === mobileCardIdx ? "active" : ""}
+                onClick={() => setMobileCardIdx(i)}
+              />
+            ))}
+          </div>
+          <span className="landing-flashcard-count">
+            {mobileCardIdx + 1} / {HEART_CARDS.length}
+          </span>
+          <button
+            type="button"
+            className="landing-flashcard-flip-btn"
+            onClick={() => setWhyMode((prev) => (prev === "struggle" ? "cure" : "struggle"))}
+          >
+            {isCure ? "See Struggle" : "See Relief"} ↻
+          </button>
+          <button
+            type="button"
+            className="landing-flashcard-step"
+            onClick={() => stepFlashcard(1)}
+            aria-label="Next card"
+          >
+            →
+          </button>
         </div>
 
         <p className="landing-why-footnote">
@@ -291,36 +351,31 @@ function LandingPage() {
           </div>
 
           <div className="landing-compare-shell">
-            <div className="landing-compare-col mainstream">
-              <div className="landing-compare-head">
+            <div className="landing-compare-row landing-compare-head-row">
+              <div className="landing-compare-cell head mainstream">
                 <span className="landing-compare-badge muted">Mainstream Wellness</span>
                 <h3>Well-being without a spiritual foundation</h3>
               </div>
-              <ul>
-                {APPROACH_CONTRAST.map((row, idx) => (
-                  <li key={idx}>
-                    <span className="landing-compare-icon muted" aria-hidden="true">—</span>
-                    <span>{row.mainstream}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
 
-            <div className="landing-compare-col qalbsense">
-              <div className="landing-compare-accent" aria-hidden="true" />
-              <div className="landing-compare-head">
+              <div className="landing-compare-cell head qalbsense">
+                <div className="landing-compare-accent" aria-hidden="true" />
                 <span className="landing-compare-badge emerald">The QalbSense Approach</span>
                 <h3>Reflection rooted in faith and the purification of the heart</h3>
               </div>
-              <ul>
-                {APPROACH_CONTRAST.map((row, idx) => (
-                  <li key={idx}>
-                    <span className="landing-compare-icon emerald" aria-hidden="true">✓</span>
-                    <span>{row.qalbsense}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
+
+            {APPROACH_CONTRAST.map((row, idx) => (
+              <div className="landing-compare-row" key={idx}>
+                <div className="landing-compare-cell mainstream">
+                  <span className="landing-compare-icon muted" aria-hidden="true">—</span>
+                  <span>{row.mainstream}</span>
+                </div>
+                <div className="landing-compare-cell qalbsense">
+                  <span className="landing-compare-icon emerald" aria-hidden="true">✓</span>
+                  <span>{row.qalbsense}</span>
+                </div>
+              </div>
+            ))}
           </div>
 
           <div className="landing-lineage-cta-wrap">
