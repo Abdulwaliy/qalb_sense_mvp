@@ -4,6 +4,7 @@ import { getUserMoods } from "./moodService.js";
 import { getUserReflections } from "./reflectionService.js";
 import { getPublishedBlogs, getUserBlogReads } from "./blogService.js";
 import { encryptText, decryptText, isEncryptedValue } from "../utils/crypto.js";
+import { hasSunnahStep, isSunnahStepPracticed } from "../utils/sunnahStep.js";
 
 const REMOTE_API_URL = "https://qalb-sense-mvp.onrender.com";
 
@@ -108,6 +109,75 @@ function buildTopMoods(moodDocs = [], reflectionDocs = []) {
     .map(([mood, count]) => ({ mood, count }));
 }
 
+const QA_THEME_FALLBACK_RULES = [
+  { label: "Anxiety & Overthinking", rx: /\b(anxi|worry|overthink|future|panic|uncertain)\b/i },
+  { label: "Softening the Heart & Dhikr", rx: /\b(soften|hard heart|numb|dhikr|remembrance|quran)\b/i },
+  { label: "Tawbah & Returning to Prayer", rx: /\b(guilt|shame|sin|repent|tawbah|forgive|pray|salah)\b/i },
+  { label: "Grief, Loss & Patience", rx: /\b(grief|sad|tears|loss|calamity|patience|sabr|pain)\b/i },
+  { label: "Anger & Family Gentleness", rx: /\b(anger|angry|temper|family|spouse|parent|kind)\b/i },
+  { label: "Burnout & Steady Steps", rx: /\b(burnout|exhaust|tired|consisten|habit)\b/i },
+  { label: "Envy, Comparison & Peace", rx: /\b(envy|jealous|compare|hasad|peace|sakinah|sleep|night)\b/i },
+];
+
+function extractQAThemes(qaList = []) {
+  const counts = {};
+  for (const item of qaList) {
+    const itemTopics = Array.isArray(item.topics) && item.topics.length > 0
+      ? item.topics
+      : QA_THEME_FALLBACK_RULES.filter((r) => r.rx.test(item.question || "")).map((r) => r.label);
+    for (const t of itemTopics) {
+      if (t) counts[t] = (counts[t] || 0) + 1;
+    }
+  }
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([theme]) => theme);
+}
+
+function getSunnahQAHistory(userId, sevenDaysAgo) {
+  try {
+    if (typeof localStorage === "undefined") {
+      return { allQAs: [], weeklySunnahQAs: [], earlierSunnahQAs: [], sunnahQAThemes: [] };
+    }
+    const uid = userId || "guest";
+    const histRaw = localStorage.getItem(`qalbsense_sunnah_qa_history_${uid}`);
+    const recentRaw = localStorage.getItem(`qalbsense_sunnah_qa_recent_${uid}`);
+    const parsedHist = histRaw ? JSON.parse(histRaw) : [];
+    const parsedRecent = recentRaw ? JSON.parse(recentRaw) : [];
+    const mergedMap = new Map();
+    for (const item of [...(Array.isArray(parsedHist) ? parsedHist : []), ...(Array.isArray(parsedRecent) ? parsedRecent : [])]) {
+      const qText = String(item?.question || "").trim();
+      if (!qText || mergedMap.has(qText)) continue;
+      mergedMap.set(qText, {
+        question: qText,
+        askedAt: item.askedAt || Date.now(),
+        ayahSource: item.ayahSource || item.verifiedAyah?.source || "",
+        sources: Array.isArray(item.sources)
+          ? item.sources.map((s) => (typeof s === "string" ? s : s?.source)).filter(Boolean).slice(0, 3)
+          : [],
+        topics: Array.isArray(item.topics) && item.topics.length > 0
+          ? item.topics
+          : Array.isArray(item.sources)
+          ? Array.from(new Set(item.sources.map((s) => s?.theme).filter(Boolean))).slice(0, 2)
+          : [],
+      });
+    }
+    const allQAs = [...mergedMap.values()].sort((a, b) => toMillis(b.askedAt) - toMillis(a.askedAt));
+    const weeklySunnahQAs = allQAs.filter((q) => toMillis(q.askedAt) >= sevenDaysAgo);
+    const earlierSunnahQAs = weeklySunnahQAs.length === 0 ? allQAs.slice(0, 5) : [];
+    const themePool = weeklySunnahQAs.length > 0 ? weeklySunnahQAs : earlierSunnahQAs;
+    return {
+      allQAs,
+      weeklySunnahQAs,
+      earlierSunnahQAs,
+      sunnahQAThemes: extractQAThemes(themePool),
+    };
+  } catch {
+    return { allQAs: [], weeklySunnahQAs: [], earlierSunnahQAs: [], sunnahQAThemes: [] };
+  }
+}
+
 export function getCurrentWeekKey() {
   const now = new Date();
   const startOfYear = new Date(now.getFullYear(), 0, 1);
@@ -143,17 +213,24 @@ export async function retrieveWeeklyContext(userId) {
     ? buildTopMoods(allMoods, allReflections)
     : [];
 
-  const practicedCount = weeklyReflections.filter((r) => Boolean(r.actionCompleted)).length;
+  const { allQAs, weeklySunnahQAs, earlierSunnahQAs, sunnahQAThemes } = getSunnahQAHistory(userId, sevenDaysAgo);
+
+  const stepsOfferedCount = weeklyReflections.filter(hasSunnahStep).length;
+  const practicedCount = weeklyReflections.filter(isSunnahStepPracticed).length;
   const readSlugsAllTime = new Set(blogReads.map((b) => b.slug));
 
   const unreadBlogs = allBlogs.filter((b) => !readSlugsAllTime.has(b.slug));
   const candidatePool = unreadBlogs.length > 0 ? unreadBlogs : allBlogs;
 
   const topMoodNames = topMoods.map((m) => m.mood.toLowerCase());
-  const journalBlob = weeklyReflections
-    .map((r) => `${r.mood || ""} ${r.journalContent || ""}`)
+  const qaBlob = weeklySunnahQAs
+    .map((q) => `${q.question} ${(q.topics || []).join(" ")}`)
     .join(" ")
     .toLowerCase();
+  const journalBlob = `${weeklyReflections
+    .map((r) => `${r.mood || ""} ${r.journalContent || ""}`)
+    .join(" ")
+    .toLowerCase()} ${qaBlob}`;
 
   const scoredBlogs = candidatePool
     .map((blog) => {
@@ -200,13 +277,19 @@ export async function retrieveWeeklyContext(userId) {
       moodCheckIns: weeklyMoods.length,
       reflectionsCount: weeklyReflections.length,
       sunnahsPracticed: practicedCount,
+      sunnahStepsOffered: stepsOfferedCount,
+      sunnahQAsCount: weeklySunnahQAs.length,
       blogsReadThisWeek: weeklyReads.length,
       totalBlogsRead: blogReads.length,
       totalMoodsAllTime: allMoods.length,
       totalReflectionsAllTime: allReflections.length,
+      totalSunnahQAsAllTime: allQAs.length,
     },
     topMoods,
     earlierTopMoods,
+    sunnahQAs: weeklySunnahQAs.slice(0, 10),
+    earlierSunnahQAs,
+    sunnahQAThemes,
     readThisWeek: weeklyReads.map((b) => ({ slug: b.slug, title: b.title, category: b.category })),
     readSlugs: Array.from(readSlugsAllTime),
     journalSummary,
@@ -237,12 +320,16 @@ export async function getCachedWeeklyDigest(userId) {
       const hasAnyActivity =
         (liveContext.stats?.moodCheckIns || 0) > 0 ||
         (liveContext.stats?.reflectionsCount || 0) > 0 ||
-        (liveContext.stats?.totalMoodsAllTime || 0) > 0;
+        (liveContext.stats?.sunnahQAsCount || 0) > 0 ||
+        (liveContext.stats?.totalMoodsAllTime || 0) > 0 ||
+        (liveContext.stats?.totalSunnahQAsAllTime || 0) > 0;
       if (!hasAnyActivity && !liveContext.vaultLocked) return null;
       return {
         userId,
         weekKey,
         summary: "",
+        sunnahQAWrap: "",
+        sunnahQAThemes: liveContext.sunnahQAThemes || [],
         stats: liveContext.stats,
         topMoods: liveContext.topMoods,
         earlierTopMoods: liveContext.earlierTopMoods,
@@ -255,6 +342,7 @@ export async function getCachedWeeklyDigest(userId) {
 
     const data = snap.data();
     const summary = data.summary ? await decryptText(data.summary, userId) : "";
+    const sunnahQAWrap = data.sunnahQAWrap ? await decryptText(data.sunnahQAWrap, userId) : "";
     let topMoods = data.topMoods || [];
     let vaultLocked = Boolean(liveContext?.vaultLocked) || isLockedPlaceholder(summary);
 
@@ -274,14 +362,20 @@ export async function getCachedWeeklyDigest(userId) {
     const mergedStats = liveContext?.stats || data.stats || {};
     const mergedTopMoods = liveContext?.topMoods?.length ? liveContext.topMoods : topMoods;
     const mergedEarlier = liveContext?.earlierTopMoods || data.earlierTopMoods || [];
+    const mergedQaThemes = liveContext?.sunnahQAThemes?.length
+      ? liveContext.sunnahQAThemes
+      : data.sunnahQAThemes || [];
     const staleCounts =
       liveContext &&
       ((data.stats?.moodCheckIns || 0) !== (liveContext.stats?.moodCheckIns || 0) ||
-        (data.stats?.reflectionsCount || 0) !== (liveContext.stats?.reflectionsCount || 0));
+        (data.stats?.reflectionsCount || 0) !== (liveContext.stats?.reflectionsCount || 0) ||
+        (data.stats?.sunnahQAsCount || 0) !== (liveContext.stats?.sunnahQAsCount || 0));
 
     return {
       ...data,
       summary,
+      sunnahQAWrap: isLockedPlaceholder(sunnahQAWrap) ? "" : sunnahQAWrap,
+      sunnahQAThemes: mergedQaThemes,
       stats: mergedStats,
       topMoods: mergedTopMoods,
       earlierTopMoods: mergedEarlier,
@@ -304,11 +398,14 @@ export async function generateWeeklyDigest(userId) {
   const data = await fetchWeeklyDigestWithFallback(context);
 
   const encSummary = await encryptText(data.summary, userId);
+  const encQaWrap = data.sunnahQAWrap ? await encryptText(data.sunnahQAWrap, userId) : "";
   const encTopMoods = await encryptText(JSON.stringify(context.topMoods || []), userId);
   const firestorePayload = {
     userId,
     weekKey: context.weekKey,
     summary: encSummary,
+    sunnahQAWrap: encQaWrap,
+    sunnahQAThemes: context.sunnahQAThemes || [],
     encryptedTopMoods: encTopMoods,
     encrypted: isEncryptedValue(encSummary),
     stats: context.stats,
@@ -328,6 +425,8 @@ export async function generateWeeklyDigest(userId) {
     userId,
     weekKey: context.weekKey,
     summary: data.summary,
+    sunnahQAWrap: data.sunnahQAWrap || "",
+    sunnahQAThemes: context.sunnahQAThemes || [],
     stats: context.stats,
     topMoods: context.topMoods,
     earlierTopMoods: context.earlierTopMoods,

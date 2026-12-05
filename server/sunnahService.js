@@ -1,12 +1,22 @@
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { DatabaseSync } from "node:sqlite";
+import { cosineSimFromBlob, embedQueryText, expandModernQueryTerms, mergeRrfLists } from "./embeddingUtils.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const HADITH_DB_PATH = path.join(__dirname, "data", "hadith.db");
+
 // server/sunnahService.js
 // Curated, reference-verified Prophetic Sunnah acts, Hadiths, and Asmā’ullāh al-Ḥusnā
-// dynamically matched to both mood and journal content.
+// backed by the local SQLite Hadith database (imported from HadithTable.sql.gz).
 
 const SUNNAH_LIBRARY = {
   anxiety: [
     {
       id: "bukhari-6369",
-      keywords: ["worry", "worried", "anxious", "stress", "debt", "money", "future", "overwhelmed", "afraid", "fear", "lazy", "laziness", "procrastinat"],
+      keywords: ["worry", "worried", "anxious", "stress", "debt", "money", "future", "overwhelmed", "afraid", "fear", "lazy", "laziness", "procrastinate", "procrastinating", "procrastination"],
       title: "Prophetic Du‘ā’ Against Worry, Laziness & Debt",
       action: "Recite this Prophetic supplication slowly with presence of heart, handing your worry (Hamm) and grief (Ḥazan) back to Allah.",
       arabic: "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ وَغَلَبَةِ الرِّجَالِ",
@@ -43,6 +53,16 @@ const SUNNAH_LIBRARY = {
       transliteration: "ḤasbunAllāhu wa ni‘mal-Wakīl.",
       translation: "Allah is sufficient for us, and He is the best Disposer of affairs.",
       source: "Sahih al-Bukhari 4563",
+    },
+    {
+      id: "bukhari-6664",
+      keywords: ["waswas", "whisper", "whispers", "intrusive", "thoughts", "doubt", "doubts", "shaytan"],
+      title: "Relief From Intrusive Thoughts (Waswās)",
+      action: "Seek refuge in Allah without acting on or voicing intrusive thoughts—for Allah forgives what whispers within the soul as long as it is not spoken or acted upon.",
+      arabic: "إِنَّ اللَّهَ تَجَاوَزَ عَنْ أُمَّتِي مَا حَدَّثَتْ بِهِ أَنْفُسَهَا مَا لَمْ تَعْمَلْ أَوْ تَتَكَلَّمْ",
+      transliteration: "Innallāha tajāwaza ‘an ummatī mā ḥaddathat bihi anfusahā mā lam ta‘mal aw tatakallam.",
+      translation: "Allah forgives my followers those (evil deeds) their souls may whisper or suggest to them as long as they do not act on it or speak.",
+      source: "Sahih al-Bukhari 6664",
     },
   ],
 
@@ -104,14 +124,14 @@ const SUNNAH_LIBRARY = {
       source: "Sahih Muslim 482",
     },
     {
-      id: "tirmidhi-2457",
+      id: "muslim-408",
       keywords: ["worry", "isolated", "heart", "salawat", "comfort", "peace"],
-      title: "Sending Abundant Ṣalawāt Upon the Prophet ﷺ",
-      action: "Spend two quiet minutes sending Ṣalawāt upon the Prophet ﷺ—which suffices for a believer’s worries and softens isolation.",
-      arabic: "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ",
-      transliteration: "Allāhumma ṣalli ‘alā Muḥammadin wa ‘alā āli Muḥammad.",
-      translation: "O Allah, send peace and blessings upon Muḥammad and the family of Muḥammad.",
-      source: "Jami‘ at-Tirmidhi 2457 (Hasan Sahih)",
+      title: "Sending Ṣalawāt Upon the Prophet ﷺ",
+      action: "Spend two quiet minutes sending peace and blessings upon the Prophet ﷺ—for whoever sends one blessing upon him, Allah sends ten blessings upon them.",
+      arabic: "مَنْ صَلَّى عَلَيَّ وَاحِدَةً صَلَّى اللَّهُ عَلَيْهِ عَشْرًا",
+      transliteration: "Man ṣallā ‘alayya wāḥidatan ṣallallāhu ‘alayhi ‘ashrā.",
+      translation: "He who blesses me once, Allah would bless him ten times.",
+      source: "Sahih Muslim 408",
     },
   ],
 
@@ -130,11 +150,21 @@ const SUNNAH_LIBRARY = {
       id: "tirmidhi-1987",
       keywords: ["scroll", "scrolling", "wasted", "phone", "time", "mistake", "habit", "relapse", "bad", "good"],
       title: "Following a Slip With a Good Deed",
-      action: "Follow your slip immediately with a quiet good deed—a hidden charity, a kind word, or 'SubḥānAllāhi wa biḥamdihi'—to wipe out the trace on your heart.",
+      action: "Follow your slip with a quiet good deed—a hidden charity, a kind word, or 'SubḥānAllāhi wa biḥamdihi'—to wipe out the trace on your heart.",
       arabic: "وَأَتْبِعِ السَّيِّئَةَ الْحَسَنَةَ تَمْحُهَا",
       transliteration: "Wa atbi‘is-sayyi’atal-ḥasanata tamḥuhā.",
       translation: "And follow up a bad deed with a good deed; it will wipe it out.",
       source: "Jami‘ at-Tirmidhi 1987 (Hasan Sahih)",
+    },
+    {
+      id: "tirmidhi-3334",
+      keywords: ["hard", "hardened", "soften", "stain", "rust", "distant", "cold", "numb"],
+      title: "Polishing the Heart Through Repentance",
+      action: "Refrain from what weighs down the heart, seek Allah's forgiveness, and repent sincerely—for turning back cleanses the dark spots that build upon the heart.",
+      arabic: "إِنَّ الْعَبْدَ إِذَا أَخْطَأَ خَطِيئَةً نُكِتَتْ فِي قَلْبِهِ نُكْتَةٌ سَوْدَاءُ فَإِذَا هُوَ نَزَعَ وَاسْتَغْفَرَ وَتَابَ سُقِلَ قَلْبُهُ",
+      transliteration: "Innal-‘abda idhā akhṭa’a khaṭī’atan nukitat fī qalbihi nuktatun sawdā’, fa-idhā huwa naza‘a wastaghfara wa tāba suqila qalbuh.",
+      translation: "When the slave of Allah commits a sin, a black spot appears on his heart. When he refrains from it, seeks forgiveness and repents, his heart is polished clean.",
+      source: "Jami‘ at-Tirmidhi 3334 (Hasan)",
     },
   ],
 
@@ -151,7 +181,7 @@ const SUNNAH_LIBRARY = {
     },
     {
       id: "bukhari-6464",
-      keywords: ["consistent", "consistency", "routine", "small", "overwhelmed", "dry", "numb", "habit"],
+      keywords: ["consistent", "consistency", "routine", "small", "overwhelmed", "dry", "numb", "habit", "salah", "pray", "prayer", "deed", "purpose", "patient", "patience"],
       title: "One Small, Steady Deed (Istiqāmah)",
       action: "Do not overwhelm yourself today—choose one tiny, sincere act of worship (even 3 minutes of Qur’an or Dhikr) and guard its consistency.",
       arabic: "أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ",
@@ -169,22 +199,32 @@ const SUNNAH_LIBRARY = {
       translation: "O Ever-Living, O Sustainer, in Your mercy I seek relief; set right all my affairs and do not leave me to myself even for the blink of an eye.",
       source: "Jami‘ at-Tirmidhi 3524 (Hasan)",
     },
+    {
+      id: "bukhari-5017",
+      keywords: ["sleep", "insomnia", "night", "nightmare", "restless", "bed", "awake"],
+      title: "Prophetic Bedtime Recitation for Tranquility",
+      action: "When going to bed at night, cup your palms, recite Surah Al-Ikhlas, Al-Falaq, and An-Nas, blow lightly into your palms, and wipe over your body as the Prophet ﷺ did.",
+      arabic: "كَانَ إِذَا أَوَى إِلَى فِرَاشِهِ كُلَّ لَيْلَةٍ جَمَعَ كَفَّيْهِ ثُمَّ نَفَثَ فِيهِمَا فَقَرَأَ فِيهِمَا قُلْ هُوَ اللَّهُ أَحَدٌ وَقُلْ أَعُوذُ بِرَبِّ الْفَلَقِ وَقُلْ أَعُوذُ بِرَبِّ النَّاسِ",
+      transliteration: "Kāna idhā awā ilā firāshihi kulla laylatin jama‘a kaffayhi...",
+      translation: "Whenever the Prophet ﷺ went to bed every night, he cupped his hands together, blew into them after reciting Surat Al-Ikhlas, Surat Al-Falaq and Surat An-Nas, and rubbed them over his body.",
+      source: "Sahih al-Bukhari 5017",
+    },
   ],
 
   gratitude: [
     {
-      id: "ibnmajah-3803",
-      keywords: ["blessed", "blessing", "answered", "relief", "eased", "happy", "grateful", "alhamdulillah", "good"],
-      title: "Sealing Blessings With Prophetic Praise",
-      action: "Pause to thank Allah explicitly with the words the Prophet ﷺ said whenever something pleased him, attributing the blessing wholly to Him.",
-      arabic: "الْحَمْدُ لِلَّهِ الَّذِي بِنِعْمَتِهِ تَتِمُّ الصَّالِحَاتُ",
-      transliteration: "Alḥamdulillāhilladhī bini‘matihi tatimmus-ṣāliḥāt.",
-      translation: "All praise is for Allah by whose favor good things are completed.",
-      source: "Sunan Ibn Majah 3803 (Sahih)",
+      id: "muslim-2999",
+      keywords: ["blessed", "blessing", "blessings", "answered", "relief", "eased", "grateful", "alhamdulillah"],
+      title: "The Believer’s Wondrous Gratitude (Shukr)",
+      action: "Pause to thank Allah explicitly when ease comes—for the Prophet ﷺ taught that when good reaches a believer, he is grateful and that is good for him.",
+      arabic: "عَجَبًا لِأَمْرِ الْمُؤْمِنِ إِنَّ أَمْرَهُ كُلَّهُ خَيْرٌ، إِنْ أَصَابَتْهُ سَرَّاءُ شَكَرَ فَكَانَ خَيْرًا لَهُ",
+      transliteration: "‘Ajaban li-amril-mu’mini inna amrahu kullahu khayr; in aṣābathu sarrā’u shakara fakāna khayran lah.",
+      translation: "How wondrous is the affair of the believer, for there is good for him in every matter: if ease befalls him, he is grateful and that is good for him.",
+      source: "Sahih Muslim 2999",
     },
     {
       id: "tirmidhi-1954",
-      keywords: ["friend", "family", "mother", "father", "spouse", "person", "people", "helped", "kind"],
+      keywords: ["friend", "family", "mother", "father", "spouse", "helped", "favor", "thank", "thankful"],
       title: "Thanking Allah by Thanking Someone Today",
       action: "Send a sincere message or make Du‘ā’ for someone Allah used as a means of good in your life today.",
       arabic: "مَنْ لَا يَشْكُرُ النَّاسَ لَا يَشْكُرُ اللَّهَ",
@@ -201,6 +241,16 @@ const SUNNAH_LIBRARY = {
       transliteration: "Kāna idhā atāhu amrun yasurruhu kharra sājidan shukran lillāh.",
       translation: "Whenever something came to the Prophet ﷺ that pleased him, he would fall down in prostration in gratitude to Allah.",
       source: "Sunan Abi Dawud 2774 (Sahih)",
+    },
+    {
+      id: "bukhari-6490",
+      keywords: ["compare", "comparing", "envy", "jealous", "behind", "inferior", "contentment"],
+      title: "Healing Comparison by Looking With Gratitude",
+      action: "When comparison unsettles your heart, also look toward those who have less than you in wealth or ease—so you recognize and appreciate Allah's favors upon you.",
+      arabic: "إِذَا نَظَرَ أَحَدُكُمْ إِلَى مَنْ فُضِّلَ عَلَيْهِ فِي الْمَالِ وَالْخَلْقِ فَلْيَنْظُرْ إِلَى مَنْ هُوَ أَسْفَلَ مِنْهُ",
+      transliteration: "Idhā naẓara aḥadukum ilā man fuḍḍila ‘alayhi fil-māli wal-khalqi falyanẓur ilā man huwa asfala minh.",
+      translation: "If anyone of you looks at a person favored over him in property and appearance, then he should also look at the one who is below him.",
+      source: "Sahih al-Bukhari 6490",
     },
   ],
 };
@@ -294,18 +344,27 @@ const MOOD_TO_SUNNAH_BUCKET = {
   "Al-Basṭ": "gratitude",
 };
 
+function hasWord(text = "", kw = "") {
+  const escaped = String(kw).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\b`, "i").test(text);
+}
+
 /**
  * Dynamically scores and selects the best 2–3 verified Prophetic Sunnah options
- * matching BOTH the user's journal text and their logged mood.
+ * matching BOTH the user's journal text (whole-word) and their logged mood.
  */
 export function getVerifiedSunnahForMood(mood = "neutral", journal = "") {
   const bucket = MOOD_TO_SUNNAH_BUCKET[mood] || "anxiety";
   const lowerJournal = String(journal || "").toLowerCase();
+  const hasDistressWords = /\b(distress|disturb|worry|worried|anxious|anxiety|panic|chest|tight|deadline|pressure|fear|scared)\b/i.test(lowerJournal);
 
   const allItems = Object.entries(SUNNAH_LIBRARY).flatMap(([b, items]) =>
     items.map((item) => {
+      if (item.id === "abudawud-1319" && bucket === "gratitude" && !hasDistressWords) {
+        return { item, score: -1 };
+      }
       const keywordHits = (item.keywords || []).reduce(
-        (sum, kw) => (lowerJournal.includes(kw) ? sum + 3 : sum),
+        (sum, kw) => (hasWord(lowerJournal, kw) ? sum + 3 : sum),
         0
       );
       const moodBonus = b === bucket ? 2 : 0;
@@ -314,7 +373,7 @@ export function getVerifiedSunnahForMood(mood = "neutral", journal = "") {
   );
 
   allItems.sort((a, b) => b.score - a.score);
-  const top = allItems.slice(0, 3).map((entry) => entry.item);
+  const top = allItems.filter((e) => e.score >= 0).slice(0, 3).map((entry) => entry.item);
   return top.length ? top : SUNNAH_LIBRARY[bucket] || SUNNAH_LIBRARY.anxiety;
 }
 
@@ -343,8 +402,8 @@ export function getMatchedNameOfAllah(mood = "neutral", journal = "") {
 }
 
 /**
- * Matches the AI's reflection text back to the exact verified Sunnah object
- * from the dynamic candidate pool so the UI displays the exact Hadith badge & Arabic.
+ * Matches the AI's reflection text back to a verified Sunnah entry ONLY if the reflection
+ * actually cites or refers to that Hadith (no blind card stapling when pure Qur'an/heart prose).
  */
 export function matchVerifiedSunnah(mood = "neutral", reflectionText = "", journal = "") {
   const candidates = getVerifiedSunnahForMood(mood, journal);
@@ -357,11 +416,11 @@ export function matchVerifiedSunnah(mood = "neutral", reflectionText = "", journ
     return (baseSource && lower.includes(baseSource)) || lower.includes(s.title.toLowerCase());
   });
 
-  return matched || candidates[0] || null;
+  return matched || null;
 }
 
 /* ─────────────────────────────────────────
-   SUNNAHSOURCE LIVE API INTEGRATION
+   LOCAL SQLITE HADITH DATABASE (+ SUNNAHSOURCE FALLBACK)
 ───────────────────────────────────────── */
 const SUNNAH_API_BASE = () =>
   (process.env.SUNNAH_API_BASE || "https://sunnahsource.org/hadithapis/api/").replace(/\/?$/, "/");
@@ -369,6 +428,7 @@ const SUNNAH_API_BASE = () =>
 export const SUNNAH_COLLECTIONS = {
   bukhari: {
     slug: "bukhari",
+    dbCollection: "bukhari",
     name: "Sahih al-Bukhari",
     arabicName: "صحيح البخاري",
     tagline: "Authentic Prophetic Traditions",
@@ -376,13 +436,43 @@ export const SUNNAH_COLLECTIONS = {
   },
   muslim: {
     slug: "muslim",
+    dbCollection: "muslim",
     name: "Sahih Muslim",
     arabicName: "صحيح مسلم",
     tagline: "Authentic Prophetic Traditions",
     envKey: "SUNNAH_KEY_MUSLIM",
   },
+  abudawud: {
+    slug: "abudawud",
+    dbCollection: "abudawud",
+    name: "Sunan Abi Dawud",
+    arabicName: "سنن أبي داود",
+    tagline: "Authenticated Sunan Narrations",
+  },
+  tirmidhi: {
+    slug: "tirmidhi",
+    dbCollection: "tirmidhi",
+    name: "Jami‘ at-Tirmidhi",
+    arabicName: "جامع الترمذي",
+    tagline: "Graded Prophetic Traditions",
+  },
+  nasai: {
+    slug: "nasai",
+    dbCollection: "nasai",
+    name: "Sunan an-Nasa'i",
+    arabicName: "سنن النسائي",
+    tagline: "Hadith Traditions & Jurisprudence",
+  },
+  ibnmajah: {
+    slug: "ibnmajah",
+    dbCollection: "ibnmajah",
+    name: "Sunan Ibn Majah",
+    arabicName: "سنن ابن ماجه",
+    tagline: "Sunan Prophetic Reports",
+  },
   hisn: {
     slug: "hisn",
+    dbCollection: "hisn",
     name: "Hisn al-Muslim",
     arabicName: "حصن المسلم",
     tagline: "Fortress of the Muslim · Daily Du‘ā’s",
@@ -390,6 +480,7 @@ export const SUNNAH_COLLECTIONS = {
   },
   virtues: {
     slug: "virtues",
+    dbCollection: "virtues",
     name: "Virtues of the Qur'an",
     arabicName: "فضائل الآيات والسور",
     tagline: "Special Virtues of Chapters & Verses",
@@ -397,22 +488,444 @@ export const SUNNAH_COLLECTIONS = {
   },
   qudsi40: {
     slug: "qudsi40",
+    dbCollection: "forty",
+    dbBookNumber: "2",
     name: "Forty Hadith Qudsi",
     arabicName: "الحديث القدسي",
     tagline: "Sacred Sayings of Allah",
     envKey: "SUNNAH_KEY_QUDSI40",
   },
+  nawawi40: {
+    slug: "nawawi40",
+    dbCollection: "forty",
+    dbBookNumber: "1",
+    name: "An-Nawawi's 40 Hadith",
+    arabicName: "الأربعون النووية",
+    tagline: "Foundational Prophetic Principles",
+  },
+  riyadussalihin: {
+    slug: "riyadussalihin",
+    dbCollection: "riyadussalihin",
+    name: "Riyad as-Salihin",
+    arabicName: "رياض الصالحين",
+    tagline: "Gardens of the Righteous · Character & Heart",
+  },
   shamail: {
     slug: "shamail",
+    dbCollection: "shamail",
     name: "Ash-Shama'il Al-Muhammadiyah",
     arabicName: "الشمائل المحمدية",
     tagline: "Noble Character of the Prophet ﷺ",
     envKey: "SUNNAH_KEY_SHAMAIL",
   },
+  adab: {
+    slug: "adab",
+    dbCollection: "adab",
+    name: "Al-Adab Al-Mufrad",
+    arabicName: "الأدب المفرد",
+    tagline: "Prophetic Manners & Empathy",
+  },
+  ahmad: {
+    slug: "ahmad",
+    dbCollection: "ahmad",
+    name: "Musnad Ahmad",
+    arabicName: "مسند أحمد",
+    tagline: "Classical Musnad Narrations",
+  },
+  bulugh: {
+    slug: "bulugh",
+    dbCollection: "bulugh",
+    name: "Bulugh al-Maram",
+    arabicName: "بلوغ المرام",
+    tagline: "Evidence-Based Sacred Rulings",
+  },
+  mishkat: {
+    slug: "mishkat",
+    dbCollection: "mishkat",
+    name: "Mishkat al-Masabih",
+    arabicName: "مشكاة المصابيح",
+    tagline: "Comprehensive Niche of Lamps",
+  },
+};
+
+const DB_TO_PUBLIC_SLUG = {
+  bukhari: "bukhari",
+  muslim: "muslim",
+  abudawud: "abudawud",
+  tirmidhi: "tirmidhi",
+  nasai: "nasai",
+  ibnmajah: "ibnmajah",
+  hisn: "hisn",
+  virtues: "virtues",
+  shamail: "shamail",
+  riyadussalihin: "riyadussalihin",
+  adab: "adab",
+  ahmad: "ahmad",
+  bulugh: "bulugh",
+  mishkat: "mishkat",
 };
 
 const hadithCache = new Map();
 const pageCache = new Map();
+let dbInstance = null;
+let dbCollectionsSet = null;
+
+function getHadithDb() {
+  if (dbInstance) return dbInstance;
+  if (!fs.existsSync(HADITH_DB_PATH)) return null;
+  try {
+    dbInstance = new DatabaseSync(HADITH_DB_PATH, { readOnly: true });
+    const rows = dbInstance.prepare("SELECT DISTINCT collection FROM hadiths").all();
+    dbCollectionsSet = new Set(rows.map((r) => String(r.collection || "").toLowerCase()));
+    return dbInstance;
+  } catch (err) {
+    console.warn("⚠️ Could not open local hadith.db:", err.message);
+    dbInstance = null;
+    return null;
+  }
+}
+
+export function isHadithDbConfigured() {
+  return Boolean(getHadithDb());
+}
+
+export function getHadithCount() {
+  const db = getHadithDb();
+  if (!db) return 0;
+  try {
+    return Number(db.prepare("SELECT COUNT(*) AS cnt FROM hadiths").get()?.cnt || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function splitNarratorFromEnglish(englishText = "") {
+  const trimmed = String(englishText || "").trim();
+  const m = trimmed.match(/^((?:Narrated|On the authority of|It was narrated(?: from| that)?|Reported)[^:\n]{2,110}:)\s*([\s\S]*)$/i);
+  if (m) {
+    return { narrator: m[1].trim(), body: m[2].trim() || trimmed };
+  }
+  return { narrator: "", body: trimmed };
+}
+
+function formatDbRow(row, requestedSlug = "") {
+  if (!row) return null;
+  let publicSlug = requestedSlug;
+  if (!publicSlug) {
+    if (row.collection === "forty") {
+      publicSlug = row.bookNumber === "2" ? "qudsi40" : row.bookNumber === "1" ? "nawawi40" : "forty";
+    } else {
+      publicSlug = DB_TO_PUBLIC_SLUG[row.collection] || row.collection;
+    }
+  }
+  const colMeta = SUNNAH_COLLECTIONS[publicSlug];
+  const { narrator, body } = splitNarratorFromEnglish(row.englishText);
+  const grade = String(row.englishGrade || "").trim();
+  const colName = colMeta?.name || publicSlug;
+  const sourceBase = `${colName} ${row.hadithNumber || ""}`.trim();
+  const source = grade && !sourceBase.toLowerCase().includes(grade.toLowerCase()) && !/^Sahih\b/i.test(colName)
+    ? `${sourceBase} (${grade})`
+    : sourceBase;
+
+  return {
+    id: row.arabicURN || `${publicSlug}-${row.hadithNumber}`,
+    bookSlug: publicSlug,
+    hadithNumber: String(row.hadithNumber || ""),
+    arabic: row.arabicMatn || row.arabicFull || "",
+    arabicFull: row.arabicFull || row.arabicMatn || "",
+    arabicHeading: row.arabicBabName || "",
+    translation: body || row.englishText || "",
+    englishHeading: row.englishBabName || "",
+    narrator,
+    chapterNumber: row.bookNumber || "",
+    chapterEnglish: row.englishBabName || "",
+    chapterArabic: row.arabicBabName || "",
+    source,
+    inBookRef: row.englishBabNumber ? `Book ${row.bookNumber}, Chapter ${row.englishBabNumber}` : "",
+    grading: grade || row.arabicGrade || "",
+    verified: true,
+  };
+}
+
+function queryDbHadithByRef(bookSlug, number) {
+  const db = getHadithDb();
+  if (!db) return null;
+
+  const col = SUNNAH_COLLECTIONS[bookSlug];
+  const dbCol = col?.dbCollection || (bookSlug === "forty" ? "forty" : bookSlug);
+  const numStr = String(number || "").trim();
+  if (!dbCol || !numStr) return null;
+
+  let row = null;
+  if (col?.dbBookNumber) {
+    row = db
+      .prepare("SELECT * FROM hadiths WHERE collection = ? AND bookNumber = ? AND hadithNumber = ? LIMIT 1")
+      .get(dbCol, col.dbBookNumber, numStr);
+  } else {
+    row = db
+      .prepare("SELECT * FROM hadiths WHERE collection = ? AND hadithNumber = ? LIMIT 1")
+      .get(dbCol, numStr);
+  }
+
+  if (!row && /^\d+$/.test(numStr)) {
+    const asInt = Number(numStr);
+    if (col?.dbBookNumber) {
+      row = db
+        .prepare("SELECT * FROM hadiths WHERE collection = ? AND bookNumber = ? AND ourHadithNumber = ? LIMIT 1")
+        .get(dbCol, col.dbBookNumber, asInt);
+    } else {
+      row = db
+        .prepare("SELECT * FROM hadiths WHERE collection = ? AND ourHadithNumber = ? LIMIT 1")
+        .get(dbCol, asInt);
+    }
+  }
+
+  return formatDbRow(row, bookSlug);
+}
+
+function queryDbHadithsPage(bookSlug, safePage, safeLimit) {
+  const db = getHadithDb();
+  if (!db) return null;
+
+  const col = SUNNAH_COLLECTIONS[bookSlug];
+  const dbCol = col?.dbCollection || bookSlug;
+  const offset = (safePage - 1) * safeLimit;
+
+  let total = 0;
+  let rows = [];
+  if (col?.dbBookNumber) {
+    total = Number(
+      db.prepare("SELECT COUNT(*) AS cnt FROM hadiths WHERE collection = ? AND bookNumber = ?")
+        .get(dbCol, col.dbBookNumber)?.cnt || 0
+    );
+    rows = db
+      .prepare("SELECT * FROM hadiths WHERE collection = ? AND bookNumber = ? ORDER BY ourHadithNumber ASC, arabicURN ASC LIMIT ? OFFSET ?")
+      .all(dbCol, col.dbBookNumber, safeLimit, offset);
+  } else {
+    total = Number(
+      db.prepare("SELECT COUNT(*) AS cnt FROM hadiths WHERE collection = ?")
+        .get(dbCol)?.cnt || 0
+    );
+    rows = db
+      .prepare("SELECT * FROM hadiths WHERE collection = ? ORDER BY ourHadithNumber ASC, arabicURN ASC LIMIT ? OFFSET ?")
+      .all(dbCol, safeLimit, offset);
+  }
+
+  return {
+    book: {
+      slug: col?.slug || bookSlug,
+      name: col?.name || bookSlug,
+      arabicName: col?.arabicName || "",
+    },
+    page: safePage,
+    perPage: safeLimit,
+    total,
+    hadiths: rows.map((r) => formatDbRow(r, col?.slug || bookSlug)).filter(Boolean),
+  };
+}
+
+/**
+ * Full-text search across the local SQLite Hadith database (FTS5),
+ * prioritizing authentic (Sahih / Hasan / Bukhari / Muslim) narrations.
+ */
+const FTS_STOPWORDS = new Set([
+  "the", "and", "for", "with", "that", "this", "from", "have", "what", "how", "when", "why",
+  "does", "did", "can", "could", "should", "would", "will", "are", "was", "were", "been",
+  "feel", "feeling", "feels", "allah", "islam", "islamic", "sunnah", "prophetic", "prophet",
+  "heart", "soul", "mind", "myself", "yourself", "others", "someone", "people", "person",
+  "toward", "towards", "about", "into", "over", "after", "before", "between", "against",
+  "purify", "help", "overcome", "deal", "handle", "cope", "make", "want", "need", "find",
+  "stop", "start", "begin", "keep", "stay", "still", "more", "most", "much", "many",
+]);
+
+export function searchHadithsFts(query, limit = 3) {
+  const db = getHadithDb();
+  if (!db) return [];
+
+  const { expandedTokens } = expandModernQueryTerms(query);
+  const tokens = expandedTokens.filter((w) => !FTS_STOPWORDS.has(w)).slice(0, 8);
+  if (!tokens.length) return [];
+
+  const ftsQuery = tokens.map((t) => `"${t.replace(/"/g, "")}"`).join(" OR ");
+  try {
+    const rows = db
+      .prepare(`
+        SELECT h.*
+        FROM hadiths_fts f
+        JOIN hadiths h ON h.arabicURN = f.rowid
+        WHERE hadiths_fts MATCH ?
+          AND LOWER(h.englishGrade) NOT LIKE '%da''if%'
+          AND LOWER(h.englishGrade) NOT LIKE '%mawdu%'
+          AND (
+            h.collection IN ('bukhari', 'muslim', 'hisn', 'forty', 'riyadussalihin')
+            OR LOWER(h.englishGrade) LIKE '%sahih%'
+            OR LOWER(h.englishGrade) LIKE '%hasan%'
+          )
+        ORDER BY bm25(hadiths_fts) ASC
+        LIMIT ?
+      `)
+      .all(ftsQuery, Math.max(1, Math.min(limit, 24)));
+
+    return rows.map((r) => ({ ...formatDbRow(r), xrefs: r.xrefs || "" })).filter(Boolean);
+  } catch (err) {
+    console.warn("⚠️ Hadith FTS search error:", err.message);
+    return [];
+  }
+}
+
+let cachedHadithVectors = null;
+
+function getCachedHadithVectors() {
+  if (cachedHadithVectors !== null) return cachedHadithVectors;
+  const db = getHadithDb();
+  if (!db) return [];
+  try {
+    const hasTable = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='hadith_embeddings'")
+      .get();
+    if (!hasTable) {
+      cachedHadithVectors = [];
+      return [];
+    }
+    const rows = db
+      .prepare(`
+        SELECT h.*, e.vector
+        FROM hadith_embeddings e
+        JOIN hadiths h ON h.arabicURN = e.arabicURN
+      `)
+      .all();
+    cachedHadithVectors = rows;
+    return rows;
+  } catch {
+    cachedHadithVectors = [];
+    return [];
+  }
+}
+
+export function clearHadithVectorCache() {
+  cachedHadithVectors = null;
+}
+
+function getCollectionQualityBoost(hit) {
+  let boost = 0;
+  const col = String(hit.bookSlug || "").toLowerCase();
+  const grade = String(hit.grading || "").toLowerCase();
+  if (col === "bukhari" || col === "muslim") boost += 0.006;
+  else if (col === "qudsi40" || col === "nawawi40" || col === "hisn" || col === "riyadussalihin") boost += 0.004;
+  if (grade.includes("sahih")) boost += 0.004;
+  else if (grade.includes("hasan")) boost += 0.002;
+  const len = (hit.translation || "").length;
+  if (len > 40 && len < 650) boost += 0.002;
+  else if (len > 1400) boost -= 0.003;
+  return boost;
+}
+
+function normalizeXrefKeys(hit) {
+  const keys = [];
+  const baseNum = String(hit.hadithNumber || "").replace(/[a-z]+$/i, "");
+  if (hit.bookSlug && baseNum) keys.push(`${hit.bookSlug}:${baseNum}`);
+  if (hit.xrefs) {
+    for (const part of String(hit.xrefs).split(/[,\s;]+/)) {
+      const clean = part.trim().toLowerCase().replace(/[a-z]+$/i, "");
+      if (clean.length >= 4) keys.push(`xref:${clean}`);
+    }
+  }
+  return keys;
+}
+
+export function deduplicateHadiths(items = [], limit = 4) {
+  const out = [];
+  const seenIds = new Set();
+  const seenKeys = new Set();
+  const seenPrefixes = new Set();
+
+  for (const item of items) {
+    if (!item) continue;
+    const uid = `${item.bookSlug}:${item.hadithNumber}`;
+    if (seenIds.has(uid)) continue;
+
+    const xKeys = normalizeXrefKeys(item);
+    if (xKeys.some((k) => seenKeys.has(k))) continue;
+
+    const prefix = String(item.translation || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60);
+    if (prefix.length >= 25 && seenPrefixes.has(prefix)) continue;
+
+    seenIds.add(uid);
+    xKeys.forEach((k) => seenKeys.add(k));
+    if (prefix.length >= 25) seenPrefixes.add(prefix);
+    out.push(item);
+    if (out.length >= limit) break;
+  }
+
+  return out;
+}
+
+/**
+ * Hybrid Hadith Search combining:
+ * 1) Query-expanded SQLite FTS5 BM25
+ * 2) Gemini 768-dim semantic vector cosine similarity (over hadith_embeddings)
+ * 3) Local domain token scoring + RRF fusion + authenticity/xrefs re-ranking
+ */
+export async function searchHadithsHybrid(question, limit = 3) {
+  const { baseTokens, expandedTokens, vectorText } = expandModernQueryTerms(question);
+
+  // 1. Lexical FTS5 list
+  const ftsHits = searchHadithsFts(question, 16);
+
+  // 2. Semantic Vector list (if hadith_embeddings populated & GEMINI_API_KEY configured)
+  let vectorHits = [];
+  const cachedVectors = getCachedHadithVectors();
+  if (cachedVectors.length > 0) {
+    const qVec = await embedQueryText(vectorText || question);
+    if (qVec) {
+      vectorHits = cachedVectors
+        .map((row) => ({
+          row,
+          sim: cosineSimFromBlob(qVec, row.vector),
+        }))
+        .sort((a, b) => b.sim - a.sim)
+        .slice(0, 14)
+        .filter((x) => x.sim >= 0.42)
+        .map((x) => ({ ...formatDbRow(x.row), xrefs: x.row.xrefs || "", vectorSim: x.sim }));
+    }
+  }
+
+  // 3. Local expanded token resonance ranking over union candidates
+  const candidateMap = new Map();
+  for (const h of [...ftsHits, ...vectorHits]) {
+    const id = `${h.bookSlug}:${h.hadithNumber}`;
+    if (!candidateMap.has(id)) candidateMap.set(id, h);
+  }
+  const localScoredHits = [...candidateMap.values()]
+    .map((h) => {
+      const haystack = `${h.englishHeading || ""} ${h.translation || ""}`.toLowerCase();
+      let score = 0;
+      for (const t of baseTokens) if (haystack.includes(t)) score += 3;
+      for (const t of expandedTokens) if (haystack.includes(t)) score += 1.2;
+      return { item: h, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.item);
+
+  const fused = mergeRrfLists(
+    [
+      { items: ftsHits, weight: 1.0 },
+      { items: vectorHits, weight: 1.35 },
+      { items: localScoredHits, weight: 0.9 },
+    ],
+    { getId: (h) => `${h.bookSlug}:${h.hadithNumber}` }
+  );
+
+  // Final quality boost (Bukhari/Muslim/Sahih + concise actionable wording)
+  fused.sort((a, b) => (b.rrfScore + getCollectionQualityBoost(b)) - (a.rrfScore + getCollectionQualityBoost(a)));
+
+  return deduplicateHadiths(fused, limit);
+}
 
 function normalizeSunnahItem(raw, fallbackBookSlug = "") {
   if (!raw) return null;
@@ -436,25 +949,38 @@ function normalizeSunnahItem(raw, fallbackBookSlug = "") {
 }
 
 export function getConfiguredCollections() {
+  getHadithDb();
   return Object.values(SUNNAH_COLLECTIONS).map((col) => ({
     slug: col.slug,
     name: col.name,
     arabicName: col.arabicName,
     tagline: col.tagline,
-    configured: Boolean(process.env[col.envKey]),
+    configured: Boolean(
+      (dbCollectionsSet && dbCollectionsSet.has(col.dbCollection || col.slug)) ||
+      (col.envKey && process.env[col.envKey])
+    ),
   }));
 }
 
 export async function fetchHadithByRef(bookSlug, number) {
   const col = SUNNAH_COLLECTIONS[bookSlug];
-  if (!col) return null;
-  const apiKey = process.env[col.envKey];
-  if (!apiKey) return null;
+  if (!col && bookSlug !== "forty") return null;
 
   const cacheKey = `${bookSlug}:${number}`;
   if (hadithCache.has(cacheKey)) {
     return hadithCache.get(cacheKey);
   }
+
+  // 1. Primary: Local SQLite database imported from HadithTable.sql.gz
+  const dbHit = queryDbHadithByRef(bookSlug, number);
+  if (dbHit) {
+    hadithCache.set(cacheKey, dbHit);
+    return dbHit;
+  }
+
+  // 2. Fallback: Live SunnahSource API only if local DB lacked it and key is configured
+  const apiKey = col?.envKey ? process.env[col.envKey] : null;
+  if (!apiKey) return null;
 
   const url = `${SUNNAH_API_BASE()}?book=${encodeURIComponent(bookSlug)}&number=${encodeURIComponent(number)}`;
   const res = await fetch(url, {
@@ -478,8 +1004,6 @@ export async function fetchHadithByRef(bookSlug, number) {
 export async function fetchHadithsPage(bookSlug = "hisn", page = 1, limit = 10) {
   const col = SUNNAH_COLLECTIONS[bookSlug];
   if (!col) throw new Error(`Unknown collection: ${bookSlug}`);
-  const apiKey = process.env[col.envKey];
-  if (!apiKey) throw new Error(`API key not configured for ${bookSlug}`);
 
   const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 50);
   const safePage = Math.max(Number(page) || 1, 1);
@@ -487,6 +1011,15 @@ export async function fetchHadithsPage(bookSlug = "hisn", page = 1, limit = 10) 
   if (pageCache.has(cacheKey)) {
     return pageCache.get(cacheKey);
   }
+
+  const dbPage = queryDbHadithsPage(bookSlug, safePage, safeLimit);
+  if (dbPage && dbPage.total > 0) {
+    pageCache.set(cacheKey, dbPage);
+    return dbPage;
+  }
+
+  const apiKey = col.envKey ? process.env[col.envKey] : null;
+  if (!apiKey) throw new Error(`Collection ${bookSlug} unavailable locally and API key not configured`);
 
   const url = `${SUNNAH_API_BASE()}?book=${encodeURIComponent(bookSlug)}&page=${safePage}&limit=${safeLimit}`;
   const res = await fetch(url, {
@@ -511,29 +1044,37 @@ export async function fetchHadithsPage(bookSlug = "hisn", page = 1, limit = 10) 
 }
 
 /**
- * Enriches a curated Sunnah match with live verified data from SunnahSource
- * when the matched Hadith belongs to one of the configured collections.
+ * Enriches a curated Sunnah match with verified data from local SQLite DB (or SunnahSource fallback).
  */
 export async function verifySunnahEntry(entry) {
   if (!entry) return null;
 
-  // Check primary id (e.g. "bukhari-6369" or "muslim-918")
   let bookSlug = "";
   let number = "";
-  const idMatch = String(entry.id || "").match(/^(bukhari|muslim|hisn|virtues|qudsi40|shamail)-(\d+)$/);
+  const idMatch = String(entry.id || "").match(
+    /^(bukhari|muslim|abudawud|tirmidhi|nasai|ibnmajah|hisn|virtues|qudsi40|nawawi40|riyadussalihin|shamail|adab|ahmad|bulugh|mishkat)-(\d+[a-z]?)$/i
+  );
   if (idMatch) {
-    bookSlug = idMatch[1];
+    bookSlug = idMatch[1].toLowerCase();
     number = idMatch[2];
   } else {
     const src = String(entry.source || "");
-    const bukhariMatch = src.match(/Sahih al-Bukhari\s+(\d+)/i);
-    const muslimMatch = src.match(/Sahih Muslim\s+(\d+)/i);
-    if (bukhariMatch) {
-      bookSlug = "bukhari";
-      number = bukhariMatch[1];
-    } else if (muslimMatch) {
-      bookSlug = "muslim";
-      number = muslimMatch[1];
+    const patterns = [
+      ["bukhari", /Sahih al-Bukhari\s+(\d+)/i],
+      ["muslim", /Sahih Muslim\s+(\d+)/i],
+      ["abudawud", /Sunan Abi Dawud\s+(\d+)/i],
+      ["tirmidhi", /Jami[‘']?\s*at-Tirmidhi\s+(\d+)/i],
+      ["nasai", /Sunan an-Nasa[’']?i\s+(\d+)/i],
+      ["ibnmajah", /Sunan Ibn Majah\s+(\d+)/i],
+      ["hisn", /Hisn al-Muslim\s+(\d+)/i],
+    ];
+    for (const [slug, rx] of patterns) {
+      const m = src.match(rx);
+      if (m) {
+        bookSlug = slug;
+        number = m[1];
+        break;
+      }
     }
   }
 
@@ -550,12 +1091,13 @@ export async function verifySunnahEntry(entry) {
       narrator: live.narrator || "",
       chapterEnglish: live.chapterEnglish || "",
       inBookRef: live.inBookRef || "",
+      grading: live.grading || "",
       bookSlug: live.bookSlug,
       hadithNumber: live.hadithNumber,
       verified: true,
     };
   } catch (err) {
-    console.warn("⚠️ SunnahSource verification fallback:", err.message);
+    console.warn("⚠️ Hadith verification fallback:", err.message);
     return { ...entry, verified: false };
   }
 }

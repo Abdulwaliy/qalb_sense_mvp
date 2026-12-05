@@ -108,6 +108,7 @@ export default function WeeklyDigest({ user }) {
   const activeMoments =
     (digest?.stats?.moodCheckIns || 0) +
     (digest?.stats?.reflectionsCount || 0) +
+    (digest?.stats?.sunnahQAsCount || 0) +
     (digest?.stats?.blogsReadThisWeek || 0);
   const rhythmPct = Math.min(100, Math.round((activeMoments / 7) * 100));
 
@@ -212,7 +213,7 @@ export default function WeeklyDigest({ user }) {
         }
         .qalb-digest-stats {
           display: grid;
-          grid-template-columns: repeat(4, 1fr);
+          grid-template-columns: repeat(5, 1fr);
           gap: 10px;
           margin-bottom: 18px;
         }
@@ -458,8 +459,16 @@ export default function WeeklyDigest({ user }) {
                     <span>Reflections</span>
                   </div>
                   <div className="qalb-digest-stat">
-                    <strong>{digest.stats?.sunnahsPracticed || 0}</strong>
-                    <span>Sunnahs Practiced</span>
+                    <strong>
+                      {(digest.stats?.sunnahStepsOffered || 0) > 0
+                        ? `${digest.stats?.sunnahsPracticed || 0}/${digest.stats.sunnahStepsOffered}`
+                        : "—"}
+                    </strong>
+                    <span>Sunnah Steps</span>
+                  </div>
+                  <div className="qalb-digest-stat">
+                    <strong>{digest.stats?.sunnahQAsCount || 0}</strong>
+                    <span>Ask QalbSense</span>
                   </div>
                   <div className="qalb-digest-stat">
                     <strong>{digest.stats?.blogsReadThisWeek || 0}</strong>
@@ -543,6 +552,42 @@ export default function WeeklyDigest({ user }) {
                     )}
                   </div>
                 </div>
+
+                {(digest.sunnahQAWrap || (digest.sunnahQAThemes && digest.sunnahQAThemes.length > 0)) && !digest.vaultLocked && (
+                  <div className="qalb-digest-subcard" style={{ marginBottom: 16, background: "#fbfdfb" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
+                      <h3 style={{ margin: 0 }}>Ask QalbSense Weekly Wrap</h3>
+                      <Link to="/sunnah-qa" style={{ fontSize: 11.5, fontWeight: 700, color: "#167754", textDecoration: "none" }}>
+                        Ask QalbSense →
+                      </Link>
+                    </div>
+                    {digest.sunnahQAThemes?.length > 0 && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: digest.sunnahQAWrap ? 8 : 0 }}>
+                        {digest.sunnahQAThemes.map((t) => (
+                          <span
+                            key={t}
+                            style={{
+                              padding: "3px 9px",
+                              borderRadius: 999,
+                              background: "#eef6f0",
+                              border: "1px solid #d1e4d3",
+                              color: "#155f43",
+                              fontSize: 11,
+                              fontWeight: 600,
+                            }}
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {digest.sunnahQAWrap && (
+                      <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.62, color: "#2a4134" }}>
+                        {digest.sunnahQAWrap}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {digest.recommendedBlog?.slug && (
                   <a className="qalb-digest-rec" href={blogHref(digest.recommendedBlog.slug)}>

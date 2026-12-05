@@ -88,6 +88,28 @@ const IconSparkle = () => (
   </svg>
 );
 
+const IconMic = ({ active }) => (
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <rect x="5.5" y="1.8" width="5" height="8" rx="2.5" stroke="currentColor" strokeWidth="1.3" fill={active ? "currentColor" : "none"} />
+    <path d="M3.2 7.8a4.8 4.8 0 0 0 9.6 0M8 12.6v2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+  </svg>
+);
+const IconThumbUp = () => (
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M5.5 7.2V13H3.2a1 1 0 0 1-1-1V8.2a1 1 0 0 1 1-1h2.3Zm0 0 2-4.2a1.3 1.3 0 0 1 2.4.6V6h2.6a1.3 1.3 0 0 1 1.3 1.5l-.7 4.4a1.4 1.4 0 0 1-1.4 1.1H5.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const IconThumbDown = () => (
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M5.5 8.8V3H3.2a1 1 0 0 0-1 1v3.8a1 1 0 0 0 1 1h2.3Zm0 0 2 4.2a1.3 1.3 0 0 0 2.4-.6V10h2.6a1.3 1.3 0 0 0 1.3-1.5l-.7-4.4A1.4 1.4 0 0 0 11.7 3H5.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const IconCheckSmall = () => (
+  <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M3.2 8.4 6.5 11.7 13 4.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 const SectionHeader = ({ icon, title, subtitle, action }) => (
   <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16 }}>
     <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
@@ -185,6 +207,20 @@ export default function JournalStudio({ user }) {
       else localStorage.removeItem(draftStorageKey);
     } catch { /* ignore */ }
   }, [journal, draftStorageKey]);
+
+  // Stop dictation if the user navigates away while the mic is live
+  useEffect(() => () => {
+    try { recognitionRef.current?.stop(); } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => {
+    if (!reflectionModalOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setReflectionModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [reflectionModalOpen]);
 
   // Keep latest mood synced & saved to Firestore when changed inside JournalStudio
   const [lastLoggedMoodId, setLastLoggedMoodId] = useState(null);
@@ -389,6 +425,7 @@ export default function JournalStudio({ user }) {
     navigate("/");
   };
 
+  const wordCount = journal.trim() ? journal.trim().split(/\s+/).length : 0;
   const activeMoodObj = MOOD_OPTIONS.find((m) => m.label === selectedMood);
   const pendingMoodObj = MOOD_OPTIONS.find((m) => m.label === pendingMoodForIntensity);
 
@@ -400,7 +437,7 @@ export default function JournalStudio({ user }) {
         <div className="qalb-glow" />
 
         {toast && (
-          <div className={`qalb-toast ${toast.type === "amber" ? "qalb-toast-amber" : "qalb-toast-emerald"}`}>
+          <div role="status" aria-live="polite" className={`qalb-toast ${toast.type === "amber" ? "qalb-toast-amber" : "qalb-toast-emerald"}`}>
             <span style={{ fontSize: 13 }}>{toast.type === "amber" ? "🌙" : "✦"}</span>
             {toast.msg}
           </div>
@@ -534,6 +571,7 @@ export default function JournalStudio({ user }) {
                       type="button"
                       onClick={handleToggleVoice}
                       title={isListening ? "Stop voice typing" : "Dictate with your voice"}
+                      className={isListening ? "qalb-mic-live" : undefined}
                       style={{
                         display: "inline-flex", alignItems: "center", gap: 5,
                         padding: "5px 10px", borderRadius: 999,
@@ -543,7 +581,8 @@ export default function JournalStudio({ user }) {
                         fontSize: 11, fontWeight: 600, cursor: "pointer",
                       }}
                     >
-                      <span>{isListening ? "● Listening…" : "🎙 Speak"}</span>
+                      <IconMic active={isListening} />
+                      <span>{isListening ? "Listening…" : "Speak"}</span>
                     </button>
                   )}
                   <Link
@@ -559,21 +598,19 @@ export default function JournalStudio({ user }) {
 
             {selectedMood && JOURNAL_PROMPTS[selectedMood] && (
               <div style={{ marginBottom: 12 }}>
-                <div style={{ fontSize: 10.5, fontWeight: 600, color: "#718276", marginBottom: 6, letterSpacing: "0.03em" }}>
-                  Gentle prompts for when you feel {selectedMood.toLowerCase()} (tap to insert):
+                <div className="qalb-prompt-label">
+                  Need a starting point? Tap a prompt for feeling {selectedMood.toLowerCase()}
                 </div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                <div className="qalb-prompt-strip">
                   {JOURNAL_PROMPTS[selectedMood].map((prompt, i) => (
                     <button
                       key={i}
                       type="button"
+                      className="qalb-prompt-chip"
                       onClick={() => setJournal((prev) => (prev ? `${prev.trimEnd()}\n\n${prompt} ` : `${prompt} `))}
-                      style={{
-                        background: "#f4f8f3", border: "1px solid #d5e4d6", borderRadius: 999,
-                        padding: "5px 11px", fontSize: 11, color: "#1e4b36", cursor: "pointer", textAlign: "left",
-                      }}
                     >
-                      + {prompt}
+                      <span className="qalb-prompt-plus" aria-hidden="true">+</span>
+                      <span>{prompt}</span>
                     </button>
                   ))}
                 </div>
@@ -589,6 +626,10 @@ export default function JournalStudio({ user }) {
               }
               value={journal}
               onChange={(e) => setJournal(e.target.value)}
+              aria-label="Journal entry"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && journal.trim() && !loading) handleReflection();
+              }}
             />
 
             {scopeNotice && (
@@ -598,13 +639,21 @@ export default function JournalStudio({ user }) {
             )}
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, marginBottom: 14 }}>
-              <span style={{ fontSize: 11, color: "#718276" }}>
-                {journal.length > 0 ? `${journal.length} characters · Draft saved` : "Private to your account"}
+              <span style={{ fontSize: 11, color: "#718276", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                {journal.length > 0 ? (
+                  <>
+                    <span className="qalb-draft-badge"><IconCheckSmall /> Draft saved</span>
+                    <span>{wordCount} word{wordCount !== 1 ? "s" : ""}</span>
+                  </>
+                ) : (
+                  "Private to your account · a few honest sentences are enough"
+                )}
               </span>
               {journal.length > 0 && (
                 <button
+                  type="button"
+                  className="qalb-clear-draft"
                   onClick={() => { setJournal(""); localStorage.removeItem(draftStorageKey); }}
-                  style={{ background: "none", border: "none", fontSize: 11, color: "#718276", cursor: "pointer", padding: 0 }}
                 >
                   Clear
                 </button>
@@ -623,7 +672,8 @@ export default function JournalStudio({ user }) {
               <button
                 className="qalb-btn-primary"
                 onClick={handleReflection}
-                disabled={loading}
+                disabled={loading || !journal.trim()}
+                title="Reflect (Ctrl/⌘ + Enter)"
                 style={{ flex: 2 }}
               >
                 {loading ? (
@@ -732,7 +782,7 @@ export default function JournalStudio({ user }) {
                         border: "1px solid #cfe0d3",
                       }}
                     >
-                      👍 Helpful
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><IconThumbUp /> Helpful</span>
                     </button>
                     <button
                       type="button"
@@ -744,7 +794,7 @@ export default function JournalStudio({ user }) {
                         border: "1px solid #eed9a8",
                       }}
                     >
-                      👎 Missed the mark
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><IconThumbDown /> Missed the mark</span>
                     </button>
                   </div>
                 </div>
@@ -946,6 +996,17 @@ const JOURNAL_STYLES = `
   .qalb-btn-secondary { display: flex; align-items: center; justify-content: center; padding: 13px 16px; border-radius: 14px; border: 1.5px solid #d5e0d5; background: #ffffff; color: #3d5247; font-family: 'DM Sans', sans-serif; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
   .qalb-btn-secondary:hover:not(:disabled) { background: #f2f6f2; border-color: #167754; color: #167754; }
   .qalb-btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+  .qalb-prompt-label { font-size: 11px; font-weight: 600; color: #6b7d72; margin-bottom: 7px; letter-spacing: 0.01em; }
+  .qalb-prompt-strip { display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px; scrollbar-width: thin; scrollbar-color: #cfe0d3 transparent; scroll-snap-type: x proximity; }
+  .qalb-prompt-chip { flex: 0 0 auto; max-width: 260px; display: inline-flex; align-items: flex-start; gap: 6px; padding: 7px 12px; border-radius: 14px; background: #f4f8f3; border: 1px solid #d5e4d6; color: #1e4b36; font-family: 'DM Sans', sans-serif; font-size: 11.5px; line-height: 1.4; text-align: left; cursor: pointer; scroll-snap-align: start; transition: background 0.15s, border-color 0.15s, transform 0.15s; }
+  .qalb-prompt-chip:hover { background: #eaf4ec; border-color: #167754; transform: translateY(-1px); }
+  .qalb-prompt-plus { font-weight: 800; color: #167754; }
+  .qalb-draft-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #eef6f0; color: #167754; font-weight: 600; }
+  .qalb-clear-draft { background: none; border: none; font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 600; color: #718276; cursor: pointer; padding: 0; }
+  .qalb-clear-draft:hover { color: #167754; }
+  .qalb-mic-live { animation: micPulse 1.4s ease-in-out infinite; }
+  @keyframes micPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(224,123,107,0.35); } 50% { box-shadow: 0 0 0 6px rgba(224,123,107,0); } }
+  .qalb-btn-primary:focus-visible, .qalb-btn-secondary:focus-visible, .qalb-prompt-chip:focus-visible, .qalb-clear-draft:focus-visible, .qalb-textarea:focus-visible { outline: 2px solid #167754; outline-offset: 2px; }
   .qalb-spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,0.35); border-top-color: #ffffff; border-radius: 50%; animation: spin 0.7s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .qalb-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 32px rgba(0,0,0,0.12); white-space: nowrap; }

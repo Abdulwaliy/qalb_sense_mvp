@@ -10,6 +10,7 @@ import BottomNav from "./BottomNav.jsx";
 import SanctuaryLock from "./SanctuaryLock.jsx";
 import { AppTopBar } from "./BrandLogo.jsx";
 import { cleanMarkdownText, parseReflectionSections } from "../utils/parseReflection.js";
+import { getSunnahStep, hasSunnahStep, isSunnahStepPracticed } from "../utils/sunnahStep.js";
 
 /* ─────────────────────────────────────────
    HELPERS
@@ -132,6 +133,9 @@ function ReflectionCard({ item, index, onToggleBookmark, onToggleAction, onFeedb
   const isLongReflection  = Boolean(parsedSections) || (item.text?.length > 220);
   const journalSnippet    = item.journalContent || item.journal;
 
+  const step = getSunnahStep(item);
+  const hasStep = hasSunnahStep(item);
+
   const mirrorPreview = parsedSections?.[0]?.body;
   const anchorPreview = parsedSections?.[4]?.body;
 
@@ -224,30 +228,32 @@ function ReflectionCard({ item, index, onToggleBookmark, onToggleAction, onFeedb
           </button>
         )}
 
-        {/* Sunnah Action Step ('Amal) & Privacy-Safe Feedback */}
-        <div style={{ marginTop: 10, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            onClick={() => onToggleAction(item)}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "5px 12px",
-              borderRadius: 999,
-              border: item.actionCompleted ? "1px solid #167754" : "1px solid #dce5da",
-              background: item.actionCompleted ? "#eef6f0" : "#ffffff",
-              color: item.actionCompleted ? "#167754" : "#586b61",
-              fontSize: 11.5,
-              fontWeight: item.actionCompleted ? 700 : 500,
-              cursor: "pointer",
-              transition: "all 0.18s",
-            }}
-          >
-            <span>{item.actionCompleted ? "✓" : "○"}</span>
-            <span>{item.actionCompleted ? "Sunnah step practiced" : "Mark Sunnah step practiced"}</span>
-          </button>
+        {/* Sunnah step ('Amal) — only for reflections that actually carry one */}
+        {hasStep && (
+          <div className={`qalb-step-box${item.actionCompleted ? " done" : ""}`}>
+            <div className="qalb-step-head">
+              <span className="qalb-step-label">Sunnah step</span>
+              {step?.source && <span className="qalb-step-source">{step.source}</span>}
+            </div>
+            {step?.action ? (
+              <p className="qalb-step-text">{step.action}</p>
+            ) : (
+              <p className="qalb-step-text">You marked this reflection's Sunnah step as practiced.</p>
+            )}
+            <button
+              type="button"
+              aria-pressed={Boolean(item.actionCompleted)}
+              onClick={() => onToggleAction(item)}
+              className="qalb-step-btn"
+            >
+              <span aria-hidden="true">{item.actionCompleted ? "✓" : "○"}</span>
+              <span>{item.actionCompleted ? "Practiced" : "Mark as practiced"}</span>
+            </button>
+          </div>
+        )}
 
+        {/* Privacy-safe feedback */}
+        <div style={{ marginTop: 10, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
           <div style={{ display: "flex", gap: 5 }}>
             {[
               { val: "helpful", icon: "👍" },
@@ -352,7 +358,8 @@ export default function ReflectionHistory({ user }) {
     }
   };
 
-  const practicedCount = reflections.filter(r => r.actionCompleted).length;
+  const stepCount = reflections.filter(hasSunnahStep).length;
+  const practicedCount = reflections.filter(isSunnahStepPracticed).length;
   const savedCount = reflections.filter(r => r.bookmarked).length;
   const helpfulCount = reflections.filter(r => r.feedback === "helpful").length;
   const moodCounts = reflections.reduce((acc, r) => {
@@ -365,7 +372,8 @@ export default function ReflectionHistory({ user }) {
   const q = searchQuery.trim().toLowerCase();
   const filtered = reflections.filter((r) => {
     if (filter === "Saved" && !r.bookmarked) return false;
-    if (filter !== "All" && filter !== "Saved" && r.mood !== filter) return false;
+    if (filter === "Sunnah steps" && !hasSunnahStep(r)) return false;
+    if (filter !== "All" && filter !== "Saved" && filter !== "Sunnah steps" && r.mood !== filter) return false;
     if (q) {
       const hay = `${r.text || ""} ${r.journalContent || ""} ${r.mood || ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -509,8 +517,8 @@ export default function ReflectionHistory({ user }) {
                   <div style={{ fontSize: 10.5, color: "#586b61", fontWeight: 600 }}>Reflections</div>
                 </div>
                 <div style={{ padding: "10px 8px", borderRadius: 12, background: "#eef6f0", border: "1px solid #cde0ce", textAlign: "center" }}>
-                  <div style={{ fontFamily: "'DM Sans', sans-serif", fontVariantNumeric: "tabular-nums", fontSize: 20, fontWeight: 800, color: "#058554", letterSpacing: "-0.02em" }}>{practicedCount}</div>
-                  <div style={{ fontSize: 10.5, color: "#058554", fontWeight: 600 }}>Practiced</div>
+                  <div style={{ fontFamily: "'DM Sans', sans-serif", fontVariantNumeric: "tabular-nums", fontSize: 20, fontWeight: 800, color: "#058554", letterSpacing: "-0.02em" }}>{practicedCount}<span style={{ fontSize: 11, fontWeight: 600, color: "#5f7d6e" }}>/{stepCount}</span></div>
+                  <div style={{ fontSize: 10.5, color: "#058554", fontWeight: 600 }}>Steps practiced</div>
                 </div>
                 <div style={{ padding: "10px 8px", borderRadius: 12, background: "#fdf8ec", border: "1px solid #f0dfb5", textAlign: "center" }}>
                   <div style={{ fontFamily: "'DM Sans', sans-serif", fontVariantNumeric: "tabular-nums", fontSize: 20, fontWeight: 800, color: "#8c6d23", letterSpacing: "-0.02em" }}>{savedCount}</div>
@@ -541,7 +549,7 @@ export default function ReflectionHistory({ user }) {
                 }}
               />
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {["All", "Saved", ...uniqueMoods].map((pill) => {
+                {["All", "Saved", ...(stepCount > 0 ? ["Sunnah steps"] : []), ...uniqueMoods].map((pill) => {
                   const active = filter === pill;
                   return (
                     <button
@@ -710,6 +718,16 @@ const STYLES = `
 
 /* Reflection body */
 .qalb-ref-body { margin-bottom: 14px; }
+.qalb-step-box { margin-top: 12px; padding: 11px 13px; border-radius: 14px; background: #f8fbf7; border: 1px solid #dbe8da; }
+.qalb-step-box.done { background: #eef6f0; border-color: #b9d8c3; }
+.qalb-step-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; flex-wrap: wrap; }
+.qalb-step-label { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #167754; }
+.qalb-step-source { font-size: 10px; font-weight: 600; color: #6a7d71; }
+.qalb-step-text { margin: 0 0 9px; font-size: 12.5px; line-height: 1.55; color: #243c2f; }
+.qalb-step-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid #cfe0d3; background: #ffffff; color: #3d5a4a; font-family: 'DM Sans', sans-serif; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all 0.18s; }
+.qalb-step-btn[aria-pressed="true"] { background: #167754; border-color: #167754; color: #ffffff; }
+.qalb-step-btn:hover { border-color: #167754; }
+.qalb-step-btn:focus-visible { outline: 2px solid #167754; outline-offset: 2px; }
 .qalb-ref-label-row { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
 .qalb-ref-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #a48a49; }
 .qalb-ref-text-box {

@@ -1,0 +1,4 @@
+data/*.db*
+data/*.jsonl
+*.sql
+*.sql.gz

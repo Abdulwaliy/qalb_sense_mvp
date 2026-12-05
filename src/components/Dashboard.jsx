@@ -588,7 +588,6 @@ export default function Dashboard({ user }) {
 
           {/* ── HEADER ── */}
           <header className="qalb-header">
-            <p className="qalb-greeting">Bismillah</p>
             <div className="qalb-crescent-row">
               <div className="qalb-rule" />
               <svg className="qalb-crescent" width="34" height="34" viewBox="0 0 36 36">

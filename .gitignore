@@ -29,3 +29,8 @@ dist-ssr
 .env
 .env.local
 server/.env
+
+# Large Hadith SQL dumps & generated SQLite DB
+*.sql
+*.sql.gz
+server/data/*.db*

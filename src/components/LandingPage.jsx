@@ -189,7 +189,7 @@ function LandingPage() {
               <span className="landing-checkin-dots" aria-hidden="true">···</span>
             </div>
             <div className="landing-checkin-greeting">
-              <span>Bismillah · Assalamu Alaykum</span>
+              <span>Assalamu Alaykum</span>
               <h2>How is your qalb<br />today?</h2>
             </div>
             <div className="landing-mood-row" aria-hidden="true">

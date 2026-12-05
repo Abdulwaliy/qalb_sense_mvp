@@ -36,7 +36,7 @@ const APP_CAPABILITIES = [
     id: "history",
     num: "04",
     tag: "History · Digest · Q&A",
-    title: "Track your journey & ask Sunnah Q&A",
+    title: "Track your journey & Ask QalbSense",
     desc: "Browse your Moods & Journals archive, open your 7-Day Heart & Learning Mirror, and ask questions anchored in verified Hadith.",
   },
 ];
@@ -107,9 +107,6 @@ export default function AppPreviewShowcase() {
         {activeTab === "home" && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     <div style={{ textAlign: "center", paddingBottom: 2 }}>
-                      <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.2em", textTransform: "uppercase", color: "#167754" }}>
-                        Bismillah
-                      </div>
                       <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 19, fontWeight: 800, letterSpacing: "-0.03em", color: "#071b12", lineHeight: 1.15 }}>
                         Assalamu Alaykum
                       </div>
@@ -381,7 +378,7 @@ export default function AppPreviewShowcase() {
                     <div style={{ padding: 11, borderRadius: 15, background: "#ffffff", border: "1px solid #e2e9df" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5 }}>
                         <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "#167754" }}>
-                          Ask a question · Sunnah Q&amp;A
+                          Ask QalbSense
                         </span>
                         <span style={{ fontSize: 9.5, fontWeight: 600, padding: "2px 7px", borderRadius: 999, background: "#eef6f0", border: "1px solid #bfdeca", color: "#167754" }}>
                           🍂 Tailored to Discouraged
@@ -458,7 +455,7 @@ export default function AppPreviewShowcase() {
             Four quiet steps from <em>heavy to anchored.</em>
           </h2>
           <p>
-            A faithful look at the actual QalbSense screens—from your daily heart check-in to reflections, history, and Sunnah Q&amp;A.
+            A faithful look at the actual QalbSense screens—from your daily heart check-in to reflections, history, and Ask QalbSense.
           </p>
         </div>
 

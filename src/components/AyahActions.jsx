@@ -10,6 +10,7 @@ export default function AyahActions({ verseKey, audioUrl, compact = false }) {
   const [tafsirOpen, setTafsirOpen] = useState(false);
   const [tafsirLoading, setTafsirLoading] = useState(false);
   const [tafsirData, setTafsirData] = useState(null);
+  const [showFullTafsir, setShowFullTafsir] = useState(false);
   const [tafsirError, setTafsirError] = useState("");
   const audioRef = useRef(null);
 
@@ -22,6 +23,7 @@ export default function AyahActions({ verseKey, audioUrl, compact = false }) {
     setIsPlaying(false);
     setTafsirOpen(false);
     setTafsirData(null);
+    setShowFullTafsir(false);
     setTafsirError("");
   }, [verseKey, audioUrl]);
 
@@ -70,7 +72,7 @@ export default function AyahActions({ verseKey, audioUrl, compact = false }) {
     if (res?.text) {
       setTafsirData(res);
     } else {
-      setTafsirError("Tafsir for this Surah is available once Production Quran API access is enabled.");
+      setTafsirError("Tafsir Ibn Kathir could not be loaded for this verse right now.");
     }
     setTafsirLoading(false);
   };
@@ -146,15 +148,44 @@ export default function AyahActions({ verseKey, audioUrl, compact = false }) {
             <>
               <div
                 style={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                  color: "#8c6d23",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  flexWrap: "wrap",
                   marginBottom: 6,
                 }}
               >
-                {tafsirData.resourceName} · {tafsirData.verseKey}
+                <div
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    letterSpacing: "0.08em",
+                    textTransform: "uppercase",
+                    color: "#8c6d23",
+                  }}
+                >
+                  {tafsirData.resourceName} · {tafsirData.verseKey}
+                </div>
+                {tafsirData.fullText && tafsirData.fullText.length > (tafsirData.text?.length || 0) + 120 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowFullTafsir((prev) => !prev)}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      padding: 0,
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      color: "#167754",
+                      cursor: "pointer",
+                      textDecoration: "underline",
+                      textUnderlineOffset: 2,
+                    }}
+                  >
+                    {showFullTafsir ? "Focused view" : "Full passage"}
+                  </button>
+                )}
               </div>
               <p
                 style={{
@@ -165,7 +196,7 @@ export default function AyahActions({ verseKey, audioUrl, compact = false }) {
                   whiteSpace: "pre-line",
                 }}
               >
-                {tafsirData.text}
+                {showFullTafsir && tafsirData.fullText ? tafsirData.fullText : tafsirData.text}
               </p>
             </>
           ) : (

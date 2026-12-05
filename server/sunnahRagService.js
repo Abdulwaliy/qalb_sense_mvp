@@ -1,8 +1,10 @@
 // server/sunnahRagService.js
-// Retrieval-Augmented Generation (RAG) index for Islamic Psychology & Tazkiyah Q&A,
-// grounded in live verified Hadiths from SunnahSource.
+// Hybrid Retrieval-Augmented Generation (RAG) for Islamic Psychology & Tazkiyah Q&A,
+// combining modern-to-classical query expansion, SQLite FTS5 BM25, Gemini 768-dim embeddings,
+// Reciprocal Rank Fusion (RRF), and xrefs/text deduplication.
 
-import { fetchHadithByRef } from "./sunnahService.js";
+import { deduplicateHadiths, fetchHadithByRef, searchHadithsHybrid } from "./sunnahService.js";
+import { expandModernQueryTerms } from "./embeddingUtils.js";
 
 const SYNONYM_MAP = {
   anxious: ["anxiety", "worry", "worried", "stress", "panic", "overthinking", "fear", "afraid", "future"],
@@ -12,7 +14,9 @@ const SYNONYM_MAP = {
   lonely: ["alone", "isolated", "unheard", "distant", "abandoned", "nobody"],
   tired: ["exhausted", "burnout", "drained", "fatigue", "weak", "numb", "lazy", "procrastinate", "consistent"],
   hopeful: ["hope", "mercy", "despair", "hopeless", "trust", "tawakkul"],
-  quran: ["recite", "reciting", "sakinah", "peace", "calm", "tranquility", "heart"],
+  quran: ["recite", "reciting", "recitation", "tilawah"],
+  heartSoft: ["soften", "soft", "hard", "hardened", "hardness", "numb", "polished", "khushu", "submissive"],
+  firmness: ["steadfast", "firm", "waver", "wavering", "steadiness", "iman"],
 };
 
 const PSYCHOLOGY_HADITH_INDEX = [
@@ -20,7 +24,7 @@ const PSYCHOLOGY_HADITH_INDEX = [
     bookSlug: "bukhari",
     hadithNumber: "6369",
     theme: "Anxiety, Worry & Overthinking",
-    keywords: ["anxiety", "anxious", "worry", "worried", "grief", "stress", "overwhelmed", "debt", "laziness", "helpless", "overthinking", "future"],
+    keywords: ["anxiety", "anxious", "worry", "worried", "grief", "stress", "overwhelmed", "debt", "laziness", "helpless", "overthinking", "future", "restless", "insomnia"],
     summary: "Prophetic du'a seeking refuge in Allah from hamm (worry about the future), hazan (grief over the past), helplessness, and laziness.",
   },
   {
@@ -147,16 +151,51 @@ const PSYCHOLOGY_HADITH_INDEX = [
   {
     bookSlug: "bukhari",
     hadithNumber: "5018",
-    theme: "Tranquility (Sakīnah) Through the Qur'an",
-    keywords: ["quran", "sakinah", "peace", "calm", "tranquility", "rest", "heart", "recite", "anxiety"],
-    summary: "Tranquility (Sakīnah) descends when the Qur'an is recited with presence of heart.",
+    theme: "Tranquility (Sakīnah) Through Reciting the Qur'an",
+    keywords: ["quran", "recite", "reciting", "recitation", "tilawah", "surah", "sakinah"],
+    summary: "Tranquility (Sakīnah) descended while Usaid bin Hudair recited Surat Al-Baqarah at night (Sahih al-Bukhari 5018).",
+  },
+  {
+    bookSlug: "bukhari",
+    hadithNumber: "6407",
+    theme: "Remembrance of Allah: The Living and the Dead",
+    keywords: ["soften", "soft", "hard", "hardened", "hardness", "numb", "dead", "alive", "dhikr", "remembrance", "heart"],
+    summary: "The Prophet ﷺ said the example of the one who remembers his Lord in comparison to the one who does not is that of a living creature compared to a dead one (Sahih al-Bukhari 6407).",
+  },
+  {
+    bookSlug: "tirmidhi",
+    hadithNumber: "3334",
+    theme: "Polishing the Heart After Sin (Tawbah)",
+    keywords: ["soften", "soft", "hard", "hardened", "rust", "rusted", "spot", "stain", "sin", "repent", "forgiveness", "polished", "clean", "heart"],
+    summary: "When a servant commits a sin, a black spot appears on his heart; if he refrains from it, seeks forgiveness, and repents, his heart is polished clean (Jami' at-Tirmidhi 3334 — Hasan).",
+  },
+  {
+    bookSlug: "muslim",
+    hadithNumber: "2655",
+    theme: "Asking Allah to Direct the Heart",
+    keywords: ["soften", "soft", "steadfast", "firm", "waver", "wavering", "drift", "iman", "faith", "heart", "hearts"],
+    summary: "The Prophet ﷺ taught that human hearts are between two Fingers of the Most Merciful, Who turns them as He wills, and the Prophet ﷺ himself would supplicate asking Allah to direct our hearts to His obedience (Sahih Muslim 2655).",
   },
   {
     bookSlug: "hisn",
     hadithNumber: "46",
     theme: "Seeking Forgiveness in Sujūd",
-    keywords: ["forgive", "guilt", "sujud", "sin", "dua", "secret", "hidden", "shame"],
+    keywords: ["forgive", "guilt", "sujud", "prostrating", "prostration", "prostrate", "sin", "dua", "secret", "hidden", "shame"],
     summary: "Hisn al-Muslim: 'O Allah, forgive all my sins, small and great, first and last, open and hidden.'",
+  },
+  {
+    bookSlug: "muslim",
+    hadithNumber: "408",
+    theme: "Peace & Mercy Through Ṣalawāt",
+    keywords: ["salawat", "darood", "blessings", "prophet", "loneliness", "lonely", "peace", "comfort"],
+    summary: "Whoever sends one blessing upon the Prophet ﷺ, Allah sends ten blessings upon him.",
+  },
+  {
+    bookSlug: "abudawud",
+    hadithNumber: "2774",
+    theme: "Gratitude & Humility When Ease Arrives",
+    keywords: ["gratitude", "grateful", "thankful", "blessing", "blessings", "praise", "alhamdulillah", "ease", "relief", "sujud"],
+    summary: "Whenever something pleasing happened to the Prophet ﷺ, he fell down in prostration in gratitude to Allah.",
   },
   {
     bookSlug: "hisn",
@@ -164,6 +203,41 @@ const PSYCHOLOGY_HADITH_INDEX = [
     theme: "Holistic Healing: Mercy, Guidance & Provision",
     keywords: ["healing", "mercy", "guidance", "provision", "repair", "broken", "dua", "peace"],
     summary: "Hisn al-Muslim: 'O Allah, forgive me, have mercy on me, guide me, mend/support me, grant me well-being, and provide for me.'",
+  },
+  {
+    bookSlug: "bukhari",
+    hadithNumber: "6664",
+    theme: "Intrusive Thoughts & Whispers (Waswās)",
+    keywords: ["waswas", "whisper", "whispers", "intrusive", "thoughts", "doubt", "doubts", "satan", "shaytan", "mind"],
+    summary: "Allah forgives His followers for what their souls whisper or suggest to them so long as they do not act on it or speak it (Sahih al-Bukhari 6664).",
+  },
+  {
+    bookSlug: "bukhari",
+    hadithNumber: "5017",
+    theme: "Nighttime Peace & Sleep Protection",
+    keywords: ["sleep", "sleeping", "night", "nightmare", "nightmares", "insomnia", "restless", "bed", "bedtime"],
+    summary: "Every night upon going to bed, the Prophet ﷺ recited Surah Al-Ikhlas, Al-Falaq, and An-Nas into his cupped palms and wiped over his body (Sahih al-Bukhari 5017).",
+  },
+  {
+    bookSlug: "bukhari",
+    hadithNumber: "6490",
+    theme: "Purifying Comparison & Discontent",
+    keywords: ["compare", "comparison", "comparing", "envious", "inferior", "behind", "blessing", "contentment", "wealth"],
+    summary: "When looking at someone favored in wealth or appearance, look also at one who has less, so you do not belittle Allah's favors upon you (Sahih al-Bukhari 6490).",
+  },
+  {
+    bookSlug: "bukhari",
+    hadithNumber: "6065",
+    theme: "Healing Envy & Resentment (Ḥasad)",
+    keywords: ["envy", "jealous", "jealousy", "hasad", "hatred", "resentment", "grudge", "brotherhood"],
+    summary: "Do not hate one another, do not be jealous of one another, and be servants of Allah as brothers (Sahih al-Bukhari 6065).",
+  },
+  {
+    bookSlug: "tirmidhi",
+    hadithNumber: "3895",
+    theme: "Mercy & Gentleness With Family",
+    keywords: ["family", "spouse", "wife", "husband", "marriage", "home", "gentleness", "kind"],
+    summary: "The best of you is the one who is best to his family, and the Prophet ﷺ was the best of all to his family (Jami' at-Tirmidhi 3895 — Sahih).",
   },
 ];
 
@@ -191,31 +265,98 @@ export function getPsychologyThemes() {
   return Array.from(new Set(PSYCHOLOGY_HADITH_INDEX.map((e) => e.theme)));
 }
 
+const OFF_TOPIC_CHAPTER_REGEX =
+  /\b(deserts? her husband|menstruat|suckling|wet dream|spoils of war|stoning|adulter|lashing|blood money|retaliation|usury|selling|buying|camel in its bind|caused .*? to forget|forgotten such-and-such verse|hunting|slaughter(?:ing)?|inheritance share|will and testament|oaths and vows|expiring|urine|defecat)\b/i;
+
+function isOffTopicFallbackHadith(hit, questionText = "") {
+  const combinedText = `${hit.theme || ""} ${hit.englishHeading || ""} ${hit.translation || ""}`;
+  const match = combinedText.match(OFF_TOPIC_CHAPTER_REGEX);
+  if (!match) return false;
+  const qLower = String(questionText || "").toLowerCase();
+  // Only allow off-topic legal/memorization/war texts if the user's question explicitly asks about them
+  if (/\b(memoriz|forget|forgot|husband|wife|marriage|fast|wudu|slaughter|inherit)\b/i.test(qLower)) {
+    return false;
+  }
+  return true;
+}
+
+const STOPWORDS = new Set([
+  "what", "when", "where", "which", "would", "could", "should", "there", "their", "about", "with", "from", "into",
+  "that", "this", "have", "will", "just", "very", "more", "some", "make", "feel", "feeling", "help", "verses", "verse",
+  "quickly", "allah", "prophet", "sunnah", "quran", "islam", "islamic", "teach", "says",
+]);
+
+function hasLexicalOverlap(questionText = "", hit = {}) {
+  const qWords = String(questionText || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !STOPWORDS.has(w));
+  if (qWords.length === 0) return true;
+  const hitBlob = `${hit.theme || ""} ${hit.translation || ""} ${hit.summary || ""}`.toLowerCase();
+  return qWords.some((w) => hitBlob.includes(w));
+}
+function escapeRegex(str = "") {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hasWholeWord(text = "", keyword = "") {
+  if (!keyword) return false;
+  const rx = new RegExp(`\\b${escapeRegex(keyword)}\\b`, "i");
+  return rx.test(text);
+}
+
 /**
- * Retrieves top K relevant Islamic psychology Hadiths and hydrates them
- * live from SunnahSource API (with graceful fallback to curated summary).
+ * Retrieves top K relevant Islamic psychology Hadiths using:
+ * 1) Modern-to-classical query expansion (#2)
+ * 2) Curated domain index hydration from local SQLite (weighted strongly toward the actual question)
+ * 3) Hybrid FTS5 + 768-dim Gemini Vector RRF search + xrefs/text deduplication (#1 & #3)
  */
-export async function retrievePsychologyHadiths(question, topK = 3) {
-  const tokens = expandTokens(question);
-  const lowerQ = String(question || "").toLowerCase();
+export async function retrievePsychologyHadiths(question, topK = 3, contextText = "") {
+  const normalizedQuestion = String(question || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  const normalizedContext = String(contextText || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  const tokens = expandTokens(normalizedQuestion);
+  const { expandedTokens } = expandModernQueryTerms(normalizedQuestion);
+  const mergedQuestionTokens = new Set([...tokens, ...expandedTokens]);
+  const contextTokens = new Set([
+    ...expandTokens(normalizedContext),
+    ...expandModernQueryTerms(normalizedContext).expandedTokens,
+  ]);
+  const lowerQ = normalizedQuestion.toLowerCase();
+  const lowerCtx = normalizedContext.toLowerCase();
 
   const scored = PSYCHOLOGY_HADITH_INDEX.map((entry) => {
-    let score = 0;
+    let questionScore = 0;
+    let contextScore = 0;
+
     for (const kw of entry.keywords) {
-      if (lowerQ.includes(kw)) score += 4;
-      else if (tokens.includes(kw)) score += 2;
+      if (hasWholeWord(lowerQ, kw)) questionScore += 4;
+      else if (mergedQuestionTokens.has(kw)) questionScore += 2;
+
+      if (hasWholeWord(lowerCtx, kw) || contextTokens.has(kw)) {
+        contextScore += 0.35;
+      }
     }
-    const themeWords = entry.theme.toLowerCase().split(/\s+/);
+
+    const themeWords = entry.theme.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/);
     for (const tw of themeWords) {
-      if (tw.length > 3 && tokens.includes(tw)) score += 1.5;
+      if (tw.length > 3 && mergedQuestionTokens.has(tw)) questionScore += 1.5;
     }
-    return { entry, score };
+
+    // Never allow mood/journal background context to overshadow a clear question mismatch
+    const cappedCtxScore = questionScore > 0 ? Math.min(contextScore, 1.5) : Math.min(contextScore, 1.0);
+    return { entry, questionScore, score: questionScore + cappedCtxScore };
   });
 
   scored.sort((a, b) => b.score - a.score);
+  const hasStrongCuratedMatch = (scored[0]?.questionScore || 0) >= 4;
 
-  // If no strong keyword match, provide balanced core mental-health Hadiths
-  const selected =
+  const curatedPool =
     scored[0]?.score > 0
       ? scored.slice(0, topK).map((s) => s.entry)
       : [
@@ -224,35 +365,60 @@ export async function retrievePsychologyHadiths(question, topK = 3) {
           PSYCHOLOGY_HADITH_INDEX[6], // muslim 2999
         ];
 
-  const hydrated = await Promise.allSettled(
-    selected.map(async (item) => {
-      try {
-        const live = await fetchHadithByRef(item.bookSlug, item.hadithNumber);
-        if (live) {
-          return {
-            ...live,
-            theme: item.theme,
-            summary: item.summary,
-          };
+  const [hydratedCurated, hybridHits] = await Promise.all([
+    Promise.allSettled(
+      curatedPool.map(async (item) => {
+        try {
+          const live = await fetchHadithByRef(item.bookSlug, item.hadithNumber);
+          if (live) {
+            return {
+              ...live,
+              theme: item.theme,
+              summary: item.summary,
+            };
+          }
+        } catch {
+          // Fallback below
         }
-      } catch {
-        // Fallback below
-      }
-      return {
-        bookSlug: item.bookSlug,
-        hadithNumber: item.hadithNumber,
-        theme: item.theme,
-        summary: item.summary,
-        translation: item.summary,
-        arabic: item.arabic || "",
-        narrator: "",
-        source: item.sourceLabel || `${item.bookSlug} ${item.hadithNumber}`,
-        verified: Boolean(item.sourceLabel),
-      };
-    })
-  );
+        return {
+          bookSlug: item.bookSlug,
+          hadithNumber: item.hadithNumber,
+          theme: item.theme,
+          summary: item.summary,
+          translation: item.summary,
+          arabic: item.arabic || "",
+          narrator: "",
+          source: item.sourceLabel || `${item.bookSlug} ${item.hadithNumber}`,
+          verified: Boolean(item.sourceLabel),
+        };
+      })
+    ),
+    searchHadithsHybrid(normalizedQuestion, topK + 3),
+  ]);
 
-  return hydrated
+  const curatedResults = hydratedCurated
     .filter((r) => r.status === "fulfilled" && r.value)
-    .map((r) => r.value);
+    .map((r) => r.value)
+    .filter((h) => !/\b(?:da['’]?if|mawdu)\b/i.test(h.grading || ""));
+
+  const formattedHybrid = hybridHits
+    .map((hit) => ({
+      ...hit,
+      theme: hit.theme || hit.englishHeading || "Authentic Prophetic Guidance",
+      summary: hit.summary || (hit.translation ? hit.translation.slice(0, 220) : ""),
+    }))
+    .filter((hit) => !isOffTopicFallbackHadith(hit, normalizedQuestion))
+    .filter((hit) => !hasStrongCuratedMatch || hasLexicalOverlap(normalizedQuestion, hit));
+
+  const curatedMatchesQuestion = curatedResults.filter((_, idx) => (scored[idx]?.questionScore || 0) >= 2);
+  const combined =
+    hasStrongCuratedMatch && curatedMatchesQuestion.length >= 2
+      ? [...curatedMatchesQuestion, ...formattedHybrid]
+      : hasStrongCuratedMatch
+      ? [...curatedResults, ...formattedHybrid]
+      : formattedHybrid.length > 0
+      ? [...formattedHybrid, ...curatedResults]
+      : curatedResults;
+
+  return deduplicateHadiths(combined, topK);
 }

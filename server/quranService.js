@@ -1,5 +1,171 @@
 // server/quranService.js
 // Integrates with Quran Foundation Content API v4 (https://api-docs.quran.foundation/)
+// AND the local 6,236-verse SQLite + FTS5 + 768-dim semantic vector Qur'an index.
+
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { DatabaseSync } from "node:sqlite";
+import { cosineSimFromBlob, embedQueryText, expandModernQueryTerms, mergeRrfLists } from "./embeddingUtils.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const QURAN_DB_PATH = path.join(__dirname, "data", "hadith.db");
+
+let quranDbInstance = null;
+let cachedQuranVectors = null;
+
+function getQuranDb() {
+  if (quranDbInstance) return quranDbInstance;
+  if (!fs.existsSync(QURAN_DB_PATH)) return null;
+  try {
+    const db = new DatabaseSync(QURAN_DB_PATH, { readOnly: true });
+    const hasTable = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='quran_verses'")
+      .get();
+    if (!hasTable) {
+      db.close();
+      return null;
+    }
+    quranDbInstance = db;
+    return db;
+  } catch {
+    return null;
+  }
+}
+
+export function isLocalQuranDbConfigured() {
+  return Boolean(getQuranDb());
+}
+
+export function getLocalVerseByKey(verseKey) {
+  const db = getQuranDb();
+  if (!db || !verseKey) return null;
+  try {
+    return db
+      .prepare("SELECT * FROM quran_verses WHERE verseKey = ? LIMIT 1")
+      .get(String(verseKey).trim()) || null;
+  } catch {
+    return null;
+  }
+}
+
+function getCachedQuranVectors() {
+  if (cachedQuranVectors !== null) return cachedQuranVectors;
+  const db = getQuranDb();
+  if (!db) return [];
+  try {
+    const hasTable = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='quran_embeddings'")
+      .get();
+    if (!hasTable) {
+      cachedQuranVectors = [];
+      return [];
+    }
+    cachedQuranVectors = db
+      .prepare(`
+        SELECT q.id, q.verseKey, q.surahName, q.arabic, q.translation, e.vector
+        FROM quran_embeddings e
+        JOIN quran_verses q ON q.id = e.verseId
+      `)
+      .all();
+    return cachedQuranVectors;
+  } catch {
+    cachedQuranVectors = [];
+    return [];
+  }
+}
+
+export async function searchQuranHybrid(question = "", limit = 3) {
+  const db = getQuranDb();
+  if (!db) return [];
+
+  const { baseTokens, expandedTokens, vectorText } = expandModernQueryTerms(question);
+  const ftsTokens = expandedTokens.slice(0, 8);
+  let ftsHits = [];
+
+  if (ftsTokens.length > 0) {
+    const ftsQuery = ftsTokens.map((t) => `"${t.replace(/"/g, "")}"`).join(" OR ");
+    try {
+      ftsHits = db
+        .prepare(`
+          SELECT q.*
+          FROM quran_fts f
+          JOIN quran_verses q ON q.id = f.rowid
+          WHERE quran_fts MATCH ?
+          ORDER BY bm25(quran_fts) ASC
+          LIMIT ?
+        `)
+        .all(ftsQuery, 15);
+    } catch {
+      ftsHits = [];
+    }
+  }
+
+  let vectorHits = [];
+  const cachedVectors = getCachedQuranVectors();
+  if (cachedVectors.length > 0) {
+    const qVec = await embedQueryText(vectorText || question);
+    if (qVec) {
+      vectorHits = cachedVectors
+        .map((row) => ({
+          ...row,
+          sim: cosineSimFromBlob(qVec, row.vector),
+        }))
+        .sort((a, b) => b.sim - a.sim)
+        .slice(0, 12)
+        .filter((x) => x.sim >= 0.45);
+    }
+  }
+
+  const CONTEXT_FRAGMENT_REGEX =
+    /^(?:except\s+for\s+those|except\s+those|those\s+who\s+disbeliev|they\s+ask\s+you\s+about|forbidden\s+to\s+you|and\s+when\s+(?:we|moses|pharaoh)|when\s+the\s+hypocrites)/i;
+
+  const candidateMap = new Map();
+  for (const v of [...ftsHits, ...vectorHits]) {
+    if (CONTEXT_FRAGMENT_REGEX.test(String(v.translation || "").trim())) {
+      const qLower = String(question || "").toLowerCase();
+      if (!/\b(hypocrite|moses|pharaoh|apostasy|disbeliev|forbidden)\b/i.test(qLower)) continue;
+    }
+    if (!candidateMap.has(v.verseKey)) candidateMap.set(v.verseKey, v);
+  }
+  const localHits = [...candidateMap.values()]
+    .map((v) => {
+      const lower = String(v.translation || "").toLowerCase();
+      let baseHitCount = 0;
+      let score = 0;
+      for (const t of baseTokens) {
+        if (lower.includes(t)) {
+          score += 3;
+          baseHitCount += 1;
+        }
+      }
+      for (const t of expandedTokens) if (lower.includes(t)) score += 1.2;
+      if (v.translation.length > 35 && v.translation.length < 280) score += 0.6;
+      return { v, score, baseHitCount };
+    })
+    .filter((x) => x.baseHitCount > 0 || (x.v.sim && x.v.sim >= 0.58))
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.v);
+
+  const validSet = new Set(localHits.map((v) => v.verseKey));
+  const fused = mergeRrfLists(
+    [
+      { items: ftsHits.filter((v) => validSet.has(v.verseKey)), weight: 1.0 },
+      { items: vectorHits.filter((v) => validSet.has(v.verseKey)), weight: 1.35 },
+      { items: localHits, weight: 0.9 },
+    ],
+    { getId: (v) => v.verseKey }
+  );
+
+  return fused.slice(0, limit).map((v) => ({
+    key: v.verseKey,
+    source: `${v.surahName} ${v.verseKey}`,
+    theme: `Surah ${v.surahName} · Qur’anic Guidance`,
+    arabic: v.arabic,
+    translation: v.translation,
+  }));
+}
 
 const SURAH_NAME_TO_NUMBER = {
   "al-fatihah": 1, "fatihah": 1,
@@ -56,6 +222,7 @@ export const CURATED_MOOD_VERSES = {
     { key: "27:40", source: "An-Naml 27:40", theme: "Shukr & Tawāḍu‘ · Humble Gratitude", arabic: "هَٰذَا مِن فَضْلِ رَبِّي لِيَبْلُوَنِي أَأَشْكُرُ أَمْ أَكْفُرُ", translation: "This is from the favor of my Lord to test me whether I will be grateful or ungrateful." },
   ],
   Inspired: [
+    { key: "16:97", source: "An-Nahl 16:97", theme: "‘Amal Ṣāliḥ · Righteous Purpose", arabic: "مَنْ عَمِلَ صَالِحًا مِّن ذَكَرٍ أَوْ أُنثَىٰ وَهُوَ مُؤْمِنٌ فَلَنُحْيِيَنَّهُ حَيَاةً طَيِّبَةً", translation: "Whoever does righteousness, whether male or female, while he is a believer—We will surely cause him to live a good life." },
     { key: "29:69", source: "Al-Ankabut 29:69", theme: "Al-Himmah · Striving with Purpose", arabic: "وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا", translation: "And those who strive for Us—We will surely guide them to Our ways." },
   ],
   Joyful: [
@@ -109,7 +276,8 @@ export const CURATED_MOOD_VERSES = {
     { key: "39:53", source: "Az-Zumar 39:53", theme: "At-Tawbah & Ar-Raḥmah · Mercy & Return", arabic: "قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَىٰ أَنفُسِهِمْ لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ", translation: "Say, O My servants who have transgressed against themselves: do not despair of the mercy of Allah." },
   ],
   Discouraged: [
-    { key: "12:87", source: "Yusuf 12:87", theme: "Ar-Rajā’ · Never Despairing of Relief", arabic: "إِنَّهُ لَا يَيْأَسُ مِن رَّوْحِ اللَّهِ إِلَّا الْقَوْمُ الْكَافِرُونَ", translation: "Indeed, no one despairs of relief from Allah except the disbelieving people." },
+    { key: "65:7", source: "At-Talaq 65:7", theme: "Ar-Rajā’ · Ease After Hardship", arabic: "سَيَجْعَلُ اللَّهُ بَعْدَ عُسْرٍ يُسْرًا", translation: "Allah will bring about, after hardship, ease." },
+    { key: "93:3", source: "Ad-Duha 93:3", theme: "Ar-Raḥmah · Emotional Consolation", arabic: "مَا وَدَّعَكَ رَبُّكَ وَمَا قَلَىٰ", translation: "Your Lord has not abandoned you, nor has He become displeased." },
   ],
   Exhausted: [
     { key: "2:286", source: "Al-Baqarah 2:286", theme: "Al-Wus‘ · Psychological Capacity", arabic: "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا", translation: "Allah does not burden a soul beyond what it can bear." },
@@ -248,47 +416,183 @@ export async function fetchVerseByKey(verseKey, translationId = 131) {
   const verse = data?.verse;
   if (!verse) return null;
 
+  const localFallback = getLocalVerseByKey(verse.verse_key || verseKey);
+  const apiTranslation = stripHtmlTags(verse.translations?.[0]?.text || "");
+
   return {
     verseKey: verse.verse_key,
-    arabic: verse.text_uthmani,
-    translation: stripHtmlTags(verse.translations?.[0]?.text || ""),
-    translator: verse.translations?.[0]?.resource_name || "Dr. Mustafa Khattab, The Clear Quran",
+    source: localFallback ? `${localFallback.surahName} ${localFallback.verseKey}` : verse.verse_key,
+    arabic: verse.text_uthmani || localFallback?.arabic || "",
+    translation: apiTranslation || localFallback?.translation || "",
+    translator: apiTranslation
+      ? (verse.translations?.[0]?.resource_name || "Dr. Mustafa Khattab, The Clear Quran")
+      : (localFallback ? "Saheeh International (Local Verified DB)" : ""),
     audioUrl: resolveAudioUrl(verse.audio, verse.verse_key),
     verified: true,
   };
 }
 
+const tafsirCache = new Map();
+
+function normalizeArabicWithMap(str = "") {
+  let norm = "";
+  const map = [];
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (/[\u064B-\u065F\u0670\u0640\u0610-\u061A\u06D6-\u06ED]/.test(ch)) continue;
+    let mapped = ch;
+    if (/[أإآٱ]/.test(ch)) mapped = "ا";
+    else if (ch === "ى") mapped = "ي";
+    else if (ch === "ة") mapped = "ه";
+    norm += mapped;
+    map.push(i);
+  }
+  return { norm, map };
+}
+
+function normalizeArabicSimple(str = "") {
+  return normalizeArabicWithMap(str).norm.replace(/[^\u0621-\u064A\s]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 /**
- * Fetches Tafsir (default: Ibn Kathir Abridged, ID 169) for a specific verseKey.
+ * Deterministically retrieves the slice of a multi-verse Tafsir Ibn Kathir passage
+ * that directly discusses `verseKey` (matching Arabic verse quotes first, then English keywords).
  */
-export async function fetchTafsirByKey(verseKey, tafsirId = 169) {
-  if (!isQuranApiConfigured()) return null;
+export function extractRelevantTafsirPassage(rawText = "", verseKey = "", maxChars = 2800) {
+  const clean = String(rawText || "").trim();
+  if (!clean) return "";
+  if (clean.length <= maxChars) return clean;
 
-  const token = await getAccessToken();
-  const { apiBase } = getEndpoints();
+  const localVerse = verseKey ? getLocalVerseByKey(verseKey) : null;
+  const ayahNum = String(verseKey || "").split(":")[1] || "";
 
-  const url = `${apiBase}/tafsirs/${tafsirId}/by_ayah/${encodeURIComponent(verseKey)}`;
-  const res = await fetch(url, {
-    headers: {
-      "x-auth-token": token,
-      "x-client-id": process.env.QURAN_CLIENT_ID,
-    },
-  });
+  // 1) Try exact Arabic 2-3 word phrase anchor from the target verse
+  let bestAnchor = -1;
+  if (localVerse?.arabic) {
+    const { norm: normTafsir, map } = normalizeArabicWithMap(clean);
+    const arWords = normalizeArabicSimple(localVerse.arabic)
+      .split(/\s+/)
+      .filter((w) => w.length >= 2);
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`Quran Tafsir error (${res.status}): ${errText}`);
+    const phrases = [];
+    for (let len = Math.min(4, arWords.length); len >= 2; len--) {
+      for (let i = 0; i <= arWords.length - len; i++) {
+        phrases.push(arWords.slice(i, i + len).join(" "));
+      }
+    }
+
+    for (const phrase of phrases) {
+      const idx = normTafsir.indexOf(phrase);
+      if (idx !== -1 && map[idx] !== undefined) {
+        bestAnchor = map[idx];
+        break;
+      }
+    }
   }
 
-  const data = await res.json();
-  const tafsir = data?.tafsir;
-  if (!tafsir?.text) return null;
+  // 2) Fallback: sliding-window scoring using Arabic tokens, English translation keywords, and ayah number
+  if (bestAnchor === -1) {
+    const enStop = new Set(["the", "and", "that", "this", "with", "from", "have", "will", "for", "are", "who", "you", "they", "their", "your", "upon", "into", "them", "been", "what", "when", "then", "allah", "lord"]);
+    const enTokens = String(localVerse?.translation || "")
+      .toLowerCase()
+      .replace(/[^a-z\s]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && !enStop.has(w));
+    const arTokens = normalizeArabicSimple(localVerse?.arabic || "")
+      .split(/\s+/)
+      .filter((w) => w.length >= 3);
 
-  return {
-    verseKey,
-    resourceName: tafsir.resource_name || "Tafsir Ibn Kathir",
-    text: stripHtmlTags(tafsir.text),
+    const winSize = 1400;
+    const step = 350;
+    let bestScore = -1;
+    let bestStart = 0;
+
+    for (let start = 0; start < clean.length; start += step) {
+      const slice = clean.slice(start, start + winSize);
+      const lowerSlice = slice.toLowerCase();
+      const normArSlice = normalizeArabicSimple(slice);
+      let score = 0;
+
+      for (const tok of arTokens) {
+        if (normArSlice.includes(tok)) score += 6;
+      }
+      for (const tok of enTokens) {
+        if (lowerSlice.includes(tok)) score += 2;
+      }
+      if (ayahNum && new RegExp(`\\(${ayahNum}\\.|\\bayah\\s+${ayahNum}\\b`, "i").test(slice)) {
+        score += 4;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestStart = start;
+      }
+    }
+    bestAnchor = bestStart;
+  }
+
+  // Snap window cleanly around bestAnchor
+  let start = Math.max(0, bestAnchor - 180);
+  if (start > 0) {
+    const prevBreak = clean.lastIndexOf(". ", start + 120);
+    if (prevBreak !== -1 && prevBreak >= start - 140 && prevBreak < bestAnchor) {
+      start = prevBreak + 2;
+    }
+  }
+  let end = Math.min(clean.length, start + maxChars);
+  if (end < clean.length) {
+    const nextBreak = clean.lastIndexOf(". ", end);
+    if (nextBreak > start + Math.floor(maxChars * 0.55)) {
+      end = nextBreak + 1;
+    }
+  }
+
+  return clean.slice(start, end).trim();
+}
+
+/**
+ * Fetches Tafsir Ibn Kathir (Abridged) via UmmahAPI for a specific verseKey (e.g. "91:9").
+ */
+export async function fetchTafsirByKey(verseKey) {
+  if (!verseKey) return null;
+  const parts = String(verseKey).trim().split(":");
+  if (parts.length !== 2) return null;
+  const surah = Number(parts[0]);
+  const ayah = Number(parts[1]);
+  if (!Number.isInteger(surah) || !Number.isInteger(ayah) || surah < 1 || surah > 114 || ayah < 1) {
+    return null;
+  }
+
+  const normalizedKey = `${surah}:${ayah}`;
+  if (tafsirCache.has(normalizedKey)) {
+    return tafsirCache.get(normalizedKey);
+  }
+
+  const headers = {};
+  if (process.env.UMMAH_API_KEY) {
+    headers["X-API-Key"] = process.env.UMMAH_API_KEY;
+  }
+
+  const url = `https://ummahapi.com/api/tafsir/ibn_kathir/surah/${surah}/ayah/${ayah}`;
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`UmmahAPI Tafsir error (${res.status}): ${errText}`);
+  }
+
+  const payload = await res.json();
+  const tafsirObj = payload?.data?.tafsir;
+  const rawText = typeof tafsirObj === "string" ? tafsirObj : tafsirObj?.text || "";
+  const cleanText = stripHtmlTags(rawText);
+  if (!cleanText) return null;
+
+  const result = {
+    verseKey: payload?.data?.verse_key || normalizedKey,
+    resourceName: tafsirObj?.name || "Tafsir Ibn Kathir (Abridged)",
+    text: cleanText,
   };
+  tafsirCache.set(normalizedKey, result);
+  return result;
 }
 
 /**
@@ -319,6 +623,189 @@ export function extractVerseKey(text = "") {
   }
 
   return null;
+}
+
+const QUESTION_TOPIC_VERSES = [
+  {
+    keywords: ["soften", "soft", "softening", "hard heart", "numb heart", "melts", "relax at the remembrance"],
+    verse: {
+      key: "39:23",
+      source: "Az-Zumar 39:23",
+      theme: "Līn al-Qalb · Softening of Hearts by the Qur'an",
+      arabic: "ٱللَّهُ نَزَّلَ أَحْسَنَ ٱلْحَدِيثِ كِتَـٰبًا مُّتَشَـٰبِهًا مَّثَانِىَ تَقْشَعِرُّ مِنْهُ جُلُودُ ٱلَّذِينَ يَخْشَوْنَ رَبَّهُمْ ثُمَّ تَلِينُ جُلُودُهُمْ وَقُلُوبُهُمْ إِلَىٰ ذِكْرِ ٱللَّهِ",
+      translation: "Allah has sent down the best statement: a consistent Book wherein is reiteration. The skins shiver therefrom of those who fear their Lord; then their skins and their hearts relax at the remembrance of Allah.",
+    },
+  },
+  {
+    keywords: ["hardened", "hardness", "khushu", "submissive heart", "neglected heart", "cold heart", "soften", "soft", "hard heart"],
+    verse: {
+      key: "57:16",
+      source: "Al-Hadid 57:16",
+      theme: "Khushū‘ al-Qalb · Humility Before Truth",
+      arabic: "أَلَمْ يَأْنِ لِلَّذِينَ ءَامَنُوٓا۟ أَن تَخْشَعَ قُلُوبُهُمْ لِذِكْرِ ٱللَّهِ وَمَا نَزَلَ مِنَ ٱلْحَقِّ",
+      translation: "Has the time not come for those who have believed that their hearts should become humbly submissive at the remembrance of Allah and what has come down of the truth?",
+    },
+  },
+  {
+    keywords: ["waswas", "intrusive", "whisper", "satan", "shaytan"],
+    verse: { key: "7:200", source: "Al-A'raf 7:200", theme: "Isti‘ādhah · Refuge From Whispers", arabic: "وَإِمَّا يَنزَغَنَّكَ مِنَ الشَّيْطَانِ نَزْغٌ فَاسْتَعِذْ بِاللَّهِ", translation: "And if an evil suggestion comes to you from Satan, then seek refuge in Allah." },
+  },
+  {
+    keywords: ["envy", "jealous", "jealousy", "hasad", "compare", "comparison"],
+    verse: { key: "113:5", source: "Al-Falaq 113:5", theme: "Al-Ḥasad · Refuge From Envy", arabic: "وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ", translation: "And from the evil of an envier when he envies." },
+  },
+  {
+    keywords: ["parent", "parents", "mother", "father", "mom", "dad", "family", "kin"],
+    verse: { key: "17:23", source: "Al-Isra 17:23", theme: "Birr al-Wālidayn · Mercy With Parents", arabic: "وَقَضَىٰ رَبُّكَ أَلَّا تَعْبُدُوا إِلَّا إِيَّاهُ وَبِالْوَالِدَيْنِ إِحْسَانًا", translation: "And your Lord has decreed that you worship none but Him, and to parents, good treatment." },
+  },
+  {
+    keywords: ["spouse", "marriage", "husband", "wife", "partner"],
+    verse: { key: "30:21", source: "Ar-Rum 30:21", theme: "Mawaddah & Raḥmah · Tranquility & Mercy", arabic: "وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً", translation: "And He placed between you affection and mercy." },
+  },
+  {
+    keywords: ["guilt", "sin", "shame", "ashamed", "repent", "tawbah", "forgive", "relapse", "mistake", "pray again"],
+    verse: { key: "39:53", source: "Az-Zumar 39:53", theme: "At-Tawbah & Ar-Raḥmah · Mercy & Return", arabic: "قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَىٰ أَنفُسِهِمْ لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ", translation: "Say, O My servants who have transgressed against themselves: do not despair of the mercy of Allah." },
+  },
+  {
+    keywords: ["patient", "patience", "sabr", "salah", "pray", "prayer", "endure", "persevere", "perseverance", "trial", "test", "friend"],
+    verse: { key: "2:153", source: "Al-Baqarah 2:153", theme: "Aṣ-Ṣabr waṣ-Ṣalāh · Patience & Prayer", arabic: "يَا أَيُّهَا الَّذِينَ آمَنُوا اسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ ۚ إِنَّ اللَّهَ مَعَ الصَّابِرِينَ", translation: "O you who have believed, seek help through patience and prayer. Indeed, Allah is with the patient." },
+  },
+  {
+    keywords: ["grief", "sad", "cry", "tears", "loss", "lost", "heartbreak", "bereaved", "bereavement", "hurt"],
+    verse: { key: "93:3", source: "Ad-Duha 93:3", theme: "Ar-Raḥmah · Emotional Consolation", arabic: "مَا وَدَّعَكَ رَبُّكَ وَمَا قَلَىٰ", translation: "Your Lord has not abandoned you, nor has He become displeased." },
+  },
+  {
+    keywords: ["angry", "anger", "mad", "temper", "rage", "frustrated", "frustration", "irritated", "irritation"],
+    verse: { key: "3:134", source: "Ali 'Imran 3:134", theme: "Kaẓm al-Ghayẓ · Emotional Regulation", arabic: "وَالْكَاظِمِينَ الْغَيْظَ وَالْعَافِينَ عَنِ النَّاسِ", translation: "Those who restrain anger and pardon people—and Allah loves the doers of good." },
+  },
+  {
+    keywords: ["lonely", "alone", "isolated", "unheard", "distant", "nobody"],
+    verse: { key: "50:16", source: "Qaf 50:16", theme: "Al-Qurb · Allah's Nearness", arabic: "وَنَحْنُ أَقْرَبُ إِلَيْهِ مِنْ حَبْلِ الْوَرِيدِ", translation: "And We are closer to him than his jugular vein." },
+  },
+  {
+    keywords: ["overwhelm", "overwhelmed", "overwhelming", "burden", "burnout", "exhaust", "exhausted", "tired", "numb", "capacity", "too much"],
+    verse: { key: "2:286", source: "Al-Baqarah 2:286", theme: "Al-Wus‘ · Psychological Capacity", arabic: "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا", translation: "Allah does not burden a soul beyond what it can bear." },
+  },
+  {
+    keywords: ["fear", "afraid", "panic", "uncertain", "future", "overthink", "worry", "anxious", "anxiety", "control", "outcome", "tawakkul"],
+    verse: { key: "65:3", source: "At-Talaq 65:3", theme: "At-Tawakkul · Sacred Reliance", arabic: "وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ", translation: "And whoever relies upon Allah—then He is sufficient for them." },
+  },
+  {
+    keywords: ["salawat", "darood", "blessings upon the prophet", "blessing upon him"],
+    verse: { key: "33:56", source: "Al-Ahzab 33:56", theme: "Aṣ-Ṣalawāt · Blessings Upon the Prophet ﷺ", arabic: "إِنَّ اللَّهَ وَمَلَائِكَتَهُ يُصَلُّونَ عَلَى النَّبِيِّ ۚ يَا أَيُّهَا الَّذِينَ آمَنُوا صَلُّوا عَلَيْهِ وَسَلِّمُوا تَسْلِيمًا", translation: "Indeed, Allah confers blessing upon the Prophet, and His angels [ask Him to do so]. O you who have believed, ask [Allah to confer] blessing upon him and ask [Allah to grant him] peace." },
+  },
+  {
+    keywords: ["grateful", "gratitude", "shukr", "blessing", "blessings", "thankful", "alhamdulillah", "increase"],
+    verse: { key: "14:7", source: "Ibrahim 14:7", theme: "Ash-Shukr · Gratitude & Increase", arabic: "لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ", translation: "If you are grateful, I will surely increase you in favor." },
+  },
+  {
+    keywords: ["calm", "peace", "serene", "sakinah", "doomscroll", "night", "restless", "sleep", "sleeping", "insomnia", "nightmare", "remembrance", "dhikr"],
+    verse: { key: "13:28", source: "Ar-Ra'd 13:28", theme: "Iṭmi’nān al-Qalb · Heart Serenity", arabic: "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ", translation: "Surely in the remembrance of Allah do hearts find comfort." },
+  },
+  {
+    keywords: ["gentle", "gentleness", "harsh", "compassion", "self-compassion", "mercy to myself"],
+    verse: { key: "3:159", source: "Ali 'Imran 3:159", theme: "Ar-Rifq · Prophetic Gentleness", arabic: "فَبِمَا رَحْمَةٍ مِّنَ اللَّهِ لِنتَ لَهُمْ", translation: "So by mercy from Allah, you were lenient with them." },
+  },
+];
+
+function matchesWholeWord(text = "", kw = "") {
+  const escaped = String(kw).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\b`, "i").test(text);
+}
+
+async function hydratePickedVerse(picked) {
+  const localVerse = picked?.key ? getLocalVerseByKey(picked.key) : null;
+
+  let liveVerse = null;
+  let tafsirSnippet = "";
+  if (isQuranApiConfigured() && picked?.key) {
+    const [verseRes, tafsirRes] = await Promise.allSettled([
+      fetchVerseByKey(picked.key),
+      fetchTafsirByKey(picked.key),
+    ]);
+    if (verseRes.status === "fulfilled" && verseRes.value) {
+      liveVerse = verseRes.value;
+    }
+    if (tafsirRes.status === "fulfilled" && tafsirRes.value?.text) {
+      tafsirSnippet = tafsirRes.value.text.slice(0, 320).trim();
+    }
+  }
+
+  if (liveVerse) {
+    return {
+      ...liveVerse,
+      translation: liveVerse.translation || picked.translation || localVerse?.translation,
+      source: picked.source || (localVerse ? `${localVerse.surahName} ${localVerse.verseKey}` : picked.key),
+      theme: picked.theme,
+      tafsirSnippet,
+    };
+  }
+
+  return {
+    verseKey: picked.key,
+    source: picked.source || (localVerse ? `${localVerse.surahName} ${localVerse.verseKey}` : picked.key),
+    theme: picked.theme,
+    arabic: localVerse?.arabic || picked.arabic,
+    translation: picked.translation || localVerse?.translation,
+    audioUrl: buildFallbackAudioUrl(picked.key),
+    tafsirSnippet,
+    verified: Boolean(localVerse),
+  };
+}
+
+/**
+ * Selects 1-2 question-appropriate Ayahs and enriches them via local DB + Quran Foundation API.
+ */
+export async function getVerifiedAyahsForQuestion(question = "", moodContext = "", maxVerses = 2) {
+  const qText = String(question || "").toLowerCase();
+  const moodText = String(moodContext || "").toLowerCase();
+  const asksPluralVerses = /\b(verses|ayat|ayahs)\b/i.test(qText);
+
+  const scored = QUESTION_TOPIC_VERSES.map((entry, idx) => {
+    const qHits = entry.keywords.reduce((acc, kw) => (matchesWholeWord(qText, kw) ? acc + 2 : acc), 0);
+    const mHits = entry.keywords.reduce((acc, kw) => (matchesWholeWord(moodText, kw) ? acc + 0.5 : acc), 0);
+    return { entry, qHits, score: qHits + mHits, idx };
+  })
+    .filter((x) => x.qHits > 0)
+    .sort((a, b) => b.score - a.score || a.idx - b.idx);
+
+  let pickedList = [];
+  if (scored.length > 0) {
+    pickedList.push(scored[0].entry.verse);
+    if (maxVerses > 1 && scored[1] && (asksPluralVerses || scored[1].qHits >= 4)) {
+      pickedList.push(scored[1].entry.verse);
+    }
+  } else {
+    const hybridQuranHits = await searchQuranHybrid(question || moodContext, asksPluralVerses ? maxVerses : 1);
+    if (hybridQuranHits.length > 0) {
+      pickedList = hybridQuranHits.slice(0, maxVerses);
+    }
+  }
+
+  if (pickedList.length === 0) {
+    const fallbackMood = moodContext || "Anxious";
+    const list = getCuratedVersesForMood(fallbackMood);
+    if (list[0]) pickedList.push(list[0]);
+  }
+
+  const deduped = [];
+  const seenKeys = new Set();
+  for (const v of pickedList) {
+    if (!v?.key || seenKeys.has(v.key)) continue;
+    seenKeys.add(v.key);
+    deduped.push(v);
+  }
+
+  return Promise.all(deduped.slice(0, maxVerses).map(hydratePickedVerse));
+}
+
+/**
+ * Selects a question-appropriate Ayah and enriches it live via Quran Foundation API
+ * (Arabic, Clear Quran translation, audio URL, and optional Tafsir snippet).
+ */
+export async function getVerifiedAyahForQuestion(question = "", moodContext = "") {
+  const verses = await getVerifiedAyahsForQuestion(question, moodContext, 1);
+  return verses[0] || null;
 }
 
 export function getCuratedVersesForMood(mood = "neutral") {

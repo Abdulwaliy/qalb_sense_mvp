@@ -61,6 +61,31 @@ const withinTimeframe = (secs, timeframe) => {
   return secs >= cutoff;
 };
 
+/** Groups already-sorted entries into [{ month, count, days: [{ key, heading, items }] }]. */
+const groupByMonthAndDay = (list) => {
+  const months = [];
+  const monthMap = new Map();
+  for (const item of list) {
+    const secs = item.timestamp?.seconds;
+    const mKey = monthKey(secs);
+    const dKey = dayKey(secs);
+    if (!monthMap.has(mKey)) {
+      const mObj = { month: mKey, count: 0, days: [], dayMap: new Map() };
+      monthMap.set(mKey, mObj);
+      months.push(mObj);
+    }
+    const mObj = monthMap.get(mKey);
+    if (!mObj.dayMap.has(dKey)) {
+      const dObj = { key: dKey, heading: formatDayHeading(secs), items: [] };
+      mObj.dayMap.set(dKey, dObj);
+      mObj.days.push(dObj);
+    }
+    mObj.dayMap.get(dKey).items.push(item);
+    mObj.count += 1;
+  }
+  return months;
+};
+
 /* ─────────────────────────────────────────
    ICONS
 ───────────────────────────────────────── */
@@ -158,17 +183,15 @@ function MoodDonut({ moods }) {
   const R = 54, stroke = 13, cx = 70, cy = 70;
   const circ = 2 * Math.PI * R;
 
-  let offset = 0;
   const slices = ALL_MOODS
     .filter((m) => counts[m] > 0)
-    .map((m) => {
-      const pct = counts[m] / total;
-      const dash = pct * circ;
-      const gap = circ - dash;
-      const slice = { m, dash, gap, offset, color: MOOD_META[m].color };
-      offset += dash + 1.5;
-      return slice;
-    });
+    .reduce((acc, m) => {
+      const dash = (counts[m] / total) * circ;
+      const prev = acc[acc.length - 1];
+      const offset = prev ? prev.offset + prev.dash + 1.5 : 0;
+      acc.push({ m, dash, gap: circ - dash, offset, color: MOOD_META[m].color });
+      return acc;
+    }, []);
 
   const dominant = ALL_MOODS.reduce((a, b) => (counts[a] >= counts[b] ? a : b));
   const meta = MOOD_META[dominant];
@@ -394,6 +417,7 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
   const [journalFilter, setJournalFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeJournalModal, setActiveJournalModal] = useState(null);
+  const [overviewOpen, setOverviewOpen] = useState(true);
 
   useEffect(() => {
     if (location.state?.initialTab) {
@@ -432,6 +456,8 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
     [journals, timeframe]
   );
 
+  const q = searchQuery.trim().toLowerCase();
+
   /* Active days in the last 7 days */
   const activeDays7d = useMemo(() => {
     const days = new Set();
@@ -448,6 +474,10 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
   const visibleMoods = scopedMoods.filter((m) => {
     if (coreFilter !== "All" && MOOD_META[m.mood]?.core !== coreFilter) return false;
     if (moodFilter !== "All" && m.mood !== moodFilter) return false;
+    if (q) {
+      const hay = `${m.mood || ""} ${MOOD_META[m.mood]?.label || ""} ${m.note || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
   const coreCounts = CORE_MOOD_STATES.map((core) => ({
@@ -457,17 +487,11 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
   const topCore = [...coreCounts].sort((a, b) => b.count - a.count)[0] || null;
   const heavyCount = scopedMoods.filter((e) => e.note === "Heavy").length;
   const presentMoods = ALL_MOODS.filter((m) => scopedMoods.some((e) => e.mood === m));
-  const groupedMoods = visibleMoods.reduce((acc, m) => {
-    const key = monthKey(m.timestamp?.seconds);
-    if (!acc[key]) acc[key] = [];
-    acc[key].push(m);
-    return acc;
-  }, {});
+  const groupedMoods = useMemo(() => groupByMonthAndDay(visibleMoods), [visibleMoods]);
 
   /* Journal derived data */
   const totalDuas = scopedJournals.filter((j) => j.content?.startsWith("🤲 Closing Du‘ā’:")).length;
   const totalReflected = scopedJournals.filter((j) => j.reflection).length;
-  const q = searchQuery.trim().toLowerCase();
   const visibleJournals = scopedJournals.filter((j) => {
     if (journalFilter === "with-reflection" && !j.reflection) return false;
     if (journalFilter === "duas" && !j.content?.startsWith("🤲 Closing Du‘ā’:")) return false;
@@ -477,65 +501,7 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
     }
     return true;
   });
-  const groupedJournals = visibleJournals.reduce((acc, j) => {
-    const key = monthKey(j.timestamp?.seconds);
-    if (!acc[key]) acc[key] = [];
-    acc[key].push(j);
-    return acc;
-  }, {});
-
-  /* Combined day-grouped timeline for "All" tab */
-  const combinedItems = useMemo(() => {
-    return [
-      ...scopedMoods.map((m) => ({ kind: "mood", item: m, ts: m.timestamp?.seconds || 0 })),
-      ...scopedJournals.map((j) => ({ kind: "journal", item: j, ts: j.timestamp?.seconds || 0 })),
-    ]
-      .filter(({ kind, item }) => {
-        if (!q) return true;
-        if (kind === "mood") {
-          return (item.mood || "").toLowerCase().includes(q) || (item.note || "").toLowerCase().includes(q);
-        }
-        return `${item.content || ""} ${item.reflection || ""} ${item.mood || ""}`.toLowerCase().includes(q);
-      })
-      .sort((a, b) => b.ts - a.ts);
-  }, [scopedMoods, scopedJournals, q]);
-
-  const groupedByMonthAndDay = useMemo(() => {
-    const months = [];
-    const monthMap = new Map();
-    for (const entry of combinedItems) {
-      const mKey = monthKey(entry.ts);
-      const dKey = dayKey(entry.ts);
-      if (!monthMap.has(mKey)) {
-        const mObj = { month: mKey, days: [], dayMap: new Map() };
-        monthMap.set(mKey, mObj);
-        months.push(mObj);
-      }
-      const mObj = monthMap.get(mKey);
-      if (!mObj.dayMap.has(dKey)) {
-        const dObj = {
-          dayKey: dKey,
-          heading: formatDayHeading(entry.ts),
-          moods: [],
-          journals: [],
-          total: 0,
-        };
-        mObj.dayMap.set(dKey, dObj);
-        mObj.days.push(dObj);
-      }
-      const dObj = mObj.dayMap.get(dKey);
-      if (entry.kind === "mood") dObj.moods.push(entry.item);
-      else dObj.journals.push(entry.item);
-      dObj.total += 1;
-    }
-    // Sort moods chronologically (morning -> evening) so each day's trail reads as an emotional arc
-    for (const m of months) {
-      for (const d of m.days) {
-        d.moods.sort((a, b) => (a.timestamp?.seconds || 0) - (b.timestamp?.seconds || 0));
-      }
-    }
-    return months;
-  }, [combinedItems]);
+  const groupedJournals = useMemo(() => groupByMonthAndDay(visibleJournals), [visibleJournals]);
 
   const totalCount = moods.length + journals.length;
   const hasMoodFilters = moodFilter !== "All" || coreFilter !== "All";
@@ -587,6 +553,23 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
                 reference={activeTab === "journals" ? "Surah Al-Hashr 59:18" : "Surah Ar-Ra'd 13:28"}
               />
             )}
+
+            {!loading && totalCount > 0 && (
+              <div className="qalb-stat-strip" aria-label="History summary">
+                <div className="qalb-stat">
+                  <span className="qalb-stat-num">{moods.length}</span>
+                  <span className="qalb-stat-label">Moods</span>
+                </div>
+                <div className="qalb-stat">
+                  <span className="qalb-stat-num">{journals.length}</span>
+                  <span className="qalb-stat-label">Journals</span>
+                </div>
+                <div className="qalb-stat qalb-stat-accent">
+                  <span className="qalb-stat-num">{activeDays7d}<span className="qalb-stat-unit">/7</span></span>
+                  <span className="qalb-stat-label">Active days</span>
+                </div>
+              </div>
+            )}
           </header>
 
           {/* ── STICKY SEGMENTED CONTROL + TIMEFRAME ── */}
@@ -601,7 +584,7 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
                   role="tab"
                   aria-selected={activeTab === t.id}
                   className={`qalb-seg-btn${activeTab === t.id ? " active" : ""}`}
-                  onClick={() => setActiveTab(t.id)}
+                  onClick={() => { setActiveTab(t.id); setSearchQuery(""); }}
                 >
                   {t.label}
                 </button>
@@ -654,10 +637,20 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
                   <div className="qalb-card-top-rule" />
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
                     <p className="qalb-chart-title" style={{ marginBottom: 0 }}>Heart Overview</p>
-                    <Link to="/" style={{ fontSize: 11, fontWeight: 700, color: "#167754", textDecoration: "none", padding: "4px 10px", borderRadius: 999, background: "#eef6f0" }}>
-                      + Log state
-                    </Link>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <button
+                        type="button"
+                        className="qalb-pill-link"
+                        aria-expanded={overviewOpen}
+                        onClick={() => setOverviewOpen((o) => !o)}
+                        style={{ border: "none", cursor: "pointer", background: "#f2f5f0", color: "#4d6356" }}
+                      >
+                        {overviewOpen ? "Hide" : "Show"}
+                      </button>
+                      <Link to="/" className="qalb-pill-link">+ Log state</Link>
+                    </div>
                   </div>
+                  {overviewOpen && (<>
                   {topCore && (
                     <div style={{ marginBottom: 16, padding: "10px 12px", borderRadius: 12, background: "#f8fbf7", border: "1px solid #e0e9dd", fontSize: 12.5, lineHeight: 1.5, color: "#2d4537" }}>
                       Most frequent state: <strong style={{ color: topCore.color }}>{topCore.emoji} {topCore.label} ({topCore.sub})</strong>
@@ -706,6 +699,18 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
                       </div>
                     </div>
                   )}
+                  </>)}
+                </div>
+              )}
+
+              {scopedMoods.length > 0 && (
+                <div style={{ padding: "0 20px 12px" }}>
+                  <SearchBar value={searchQuery} onChange={setSearchQuery} placeholder="Search moods…" />
+                  {q && (
+                    <p style={{ margin: "8px 4px 0", fontSize: 11, fontWeight: 600, color: "#718276" }}>
+                      {visibleMoods.length} of {scopedMoods.length} moods
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -751,10 +756,27 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
                 </div>
               ) : (
                 <div className="qalb-timeline">
-                  {Object.entries(groupedMoods).map(([month, entries]) => (
-                    <div key={month} className="qalb-month-group">
-                      <div className="qalb-month-label">{month}</div>
-                      {entries.map((m, i) => <MoodCard key={m.id || i} entry={m} index={i} />)}
+                  {groupedMoods.map((mGroup) => (
+                    <div key={mGroup.month} className="qalb-month-group">
+                      <div className="qalb-month-label">
+                        <span>{mGroup.month}</span>
+                        <span className="qalb-month-line" />
+                        <span className="qalb-month-count">{mGroup.count}</span>
+                      </div>
+                      {mGroup.days.map((day) => (
+                        <div key={day.key} className="qalb-day-block">
+                          <div className="qalb-day-header">
+                            <span className="qalb-day-dot" />
+                            <span className="qalb-day-title">{day.heading}</span>
+                            <span className="qalb-day-count">{day.items.length} mood{day.items.length !== 1 ? "s" : ""}</span>
+                          </div>
+                          <div className="qalb-day-rail">
+                            {day.items.map((m, i) => (
+                              <MoodCard key={m.id || i} entry={m} index={i} compactDate />
+                            ))}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   ))}
                 </div>
@@ -855,11 +877,26 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
                 </div>
               ) : (
                 <div className="qalb-timeline">
-                  {Object.entries(groupedJournals).map(([month, entries]) => (
-                    <div key={month} className="qalb-month-group">
-                      <div className="qalb-month-label">{month}</div>
-                      {entries.map((j, i) => (
-                        <JournalCard key={j.id || i} journal={j} index={i} onOpenReflection={setActiveJournalModal} />
+                  {groupedJournals.map((mGroup) => (
+                    <div key={mGroup.month} className="qalb-month-group">
+                      <div className="qalb-month-label">
+                        <span>{mGroup.month}</span>
+                        <span className="qalb-month-line" />
+                        <span className="qalb-month-count">{mGroup.count}</span>
+                      </div>
+                      {mGroup.days.map((day) => (
+                        <div key={day.key} className="qalb-day-block">
+                          <div className="qalb-day-header">
+                            <span className="qalb-day-dot" />
+                            <span className="qalb-day-title">{day.heading}</span>
+                            <span className="qalb-day-count">{day.items.length} entr{day.items.length !== 1 ? "ies" : "y"}</span>
+                          </div>
+                          <div className="qalb-day-rail">
+                            {day.items.map((j, i) => (
+                              <JournalCard key={j.id || i} journal={j} index={i} onOpenReflection={setActiveJournalModal} compactDate />
+                            ))}
+                          </div>
+                        </div>
                       ))}
                     </div>
                   ))}
@@ -943,7 +980,21 @@ const HISTORY_STYLES = `
 
   .qalb-timeline { padding: 0 20px; display: flex; flex-direction: column; gap: 20px; }
   .qalb-month-group { display: flex; flex-direction: column; gap: 12px; }
-  .qalb-month-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #718276; padding-left: 4px; }
+  .qalb-month-label { display: flex; align-items: center; gap: 10px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #5e7266; padding-left: 4px; }
+  .qalb-month-line { flex: 1; height: 1px; background: linear-gradient(90deg, #d7e2d6, transparent); }
+  .qalb-month-count { padding: 2px 8px; border-radius: 999px; background: #eaf0e8; color: #4d6356; font-size: 10px; letter-spacing: 0.04em; }
+
+  .qalb-stat-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .qalb-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 14px; background: #ffffff; border: 1px solid #e2e9df; box-shadow: 0 2px 10px rgba(29,49,41,0.03); }
+  .qalb-stat-accent { background: #eef6f0; border-color: #cde0ce; }
+  .qalb-stat-num { font-variant-numeric: tabular-nums; font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: #071b12; }
+  .qalb-stat-accent .qalb-stat-num { color: #167754; }
+  .qalb-stat-unit { font-size: 11px; font-weight: 600; color: #718276; margin-left: 1px; }
+  .qalb-stat-label { font-size: 10.5px; font-weight: 600; color: #586b61; }
+  .qalb-pill-link { font-size: 11px; font-weight: 700; color: #167754; text-decoration: none; padding: 4px 10px; border-radius: 999px; background: #eef6f0; font-family: 'DM Sans', sans-serif; }
+  .qalb-pill-link:hover { background: #e2f0e6; }
+  .qalb-seg-btn:focus-visible, .qalb-tf-pill:focus-visible, .qalb-chip:focus-visible, .qalb-filter-btn:focus-visible, .qalb-pill-link:focus-visible, .qalb-search-input:focus-visible, .qalb-card-expand:focus-visible { outline: 2px solid #167754; outline-offset: 2px; }
+  .qalb-mood-card:hover, .qalb-journal-card:hover { border-color: #cfe0d1; }
 
   .qalb-day-block { display: flex; flex-direction: column; gap: 8px; }
   .qalb-day-header { display: flex; align-items: center; gap: 8px; padding: 2px 2px; }

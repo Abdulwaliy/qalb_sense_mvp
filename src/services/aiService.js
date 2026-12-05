@@ -52,7 +52,7 @@ export const generateReflection = async ({ mood, intensity, journal, userId }) =
 
   if (isLocalhost) {
     try {
-      return await postReflection("http://localhost:5000", payload, 12000);
+      return await postReflection("http://localhost:5000", payload, 30000);
     } catch (localErr) {
       console.warn("Local reflection server unavailable or failed, falling back to remote:", localErr.message);
     }
@@ -186,7 +186,7 @@ export const askSunnahQA = async (question, context = {}) => {
       lastErr = err;
     }
   }
-  throw lastErr || new Error("Could not reach Sunnah Q&A server");
+  throw lastErr || new Error("Could not reach Ask QalbSense server");
 };
 
 export const fetchSunnahSuggestions = async ({ recentMoods = [], journalThemes = "", refreshSeed = 0 } = {}) => {
@@ -219,4 +219,31 @@ export const fetchSunnahSuggestions = async ({ recentMoods = [], journalThemes =
     }
   }
   return null;
+};
+
+export const submitSunnahQAFeedback = async ({ question, rating, ayahKey = "", sourceRefs = [] }) => {
+  const configuredUrl = import.meta.env.VITE_API_URL;
+  const isLocalhost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+  const urls = configuredUrl
+    ? [`${configuredUrl}/api/sunnah-qa/feedback`]
+    : isLocalhost
+    ? ["http://localhost:5000/api/sunnah-qa/feedback", `${REMOTE_API_URL}/api/sunnah-qa/feedback`]
+    : [`${REMOTE_API_URL}/api/sunnah-qa/feedback`];
+
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, rating, ayahKey, sourceRefs }),
+      });
+      if (res.ok) return true;
+    } catch {
+      // Try next URL
+    }
+  }
+  return false;
 };

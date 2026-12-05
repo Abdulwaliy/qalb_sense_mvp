@@ -66,7 +66,7 @@ const NAV_ITEMS = [
   { to: "/history", label: "History", Icon: NavHistory },
   { to: "/reflection-history", label: "Reflect", Icon: NavReflect },
   { to: "/weekly-digest", label: "Digest", Icon: NavDigest },
-  { to: "/sunnah-qa", label: "Sunnah Q&A", Icon: NavQA },
+  { to: "/sunnah-qa", label: "Ask", fullLabel: "Ask QalbSense", Icon: NavQA },
 ];
 
 export default function BottomNav() {
@@ -139,13 +139,19 @@ export default function BottomNav() {
         }
       `}</style>
       <nav className="qalb-unav" aria-label="Primary navigation">
-        {NAV_ITEMS.map(({ to, label, Icon }) => {
+        {NAV_ITEMS.map(({ to, label, fullLabel, Icon }) => {
           const active =
             location.pathname === to ||
             (to === "/history" &&
               (location.pathname === "/mood-history" || location.pathname === "/journal-history"));
           return (
-            <Link key={to} to={to} className={`qalb-unav-item${active ? " active" : ""}`}>
+            <Link
+              key={to}
+              to={to}
+              title={fullLabel || label}
+              aria-label={fullLabel || label}
+              className={`qalb-unav-item${active ? " active" : ""}`}
+            >
               <div className="qalb-unav-icon-wrap">
                 <Icon a={active} />
               </div>
