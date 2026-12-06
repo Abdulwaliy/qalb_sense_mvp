@@ -1,0 +1,382 @@
+import React from "react";
+import { Link, useNavigate } from "react-router-dom";
+
+const LAST_UPDATED = "December 2026";
+
+export default function PrivacyPage({ user = null }) {
+  const navigate = useNavigate();
+
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        background: "#f5f7f0",
+        color: "#1d3129",
+        fontFamily: "'DM Sans', system-ui, -apple-system, sans-serif",
+        padding: "32px 20px 72px",
+      }}
+    >
+      <div style={{ maxWidth: 780, margin: "0 auto" }}>
+        {/* Top Navigation */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 12,
+            marginBottom: 28,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}
+            style={{
+              background: "#ffffff",
+              border: "1px solid #dce5da",
+              borderRadius: 999,
+              padding: "8px 16px",
+              fontSize: 13.5,
+              fontWeight: 500,
+              color: "#1d3129",
+              cursor: "pointer",
+            }}
+          >
+            ← Back
+          </button>
+
+          <Link
+            to={user ? "/" : "/"}
+            style={{
+              fontSize: 13.5,
+              fontWeight: 600,
+              color: "#167754",
+              textDecoration: "none",
+            }}
+          >
+            QalbSense Sanctuary
+          </Link>
+        </div>
+
+        {/* Header Card */}
+        <header
+          style={{
+            background: "#ffffff",
+            border: "1px solid #dce5da",
+            borderRadius: 20,
+            padding: "32px 28px",
+            marginBottom: 22,
+          }}
+        >
+          <span
+            style={{
+              display: "inline-block",
+              fontSize: 11.5,
+              fontWeight: 600,
+              letterSpacing: "0.08em",
+              textTransform: "uppercase",
+              color: "#167754",
+              background: "#edf6f0",
+              border: "1px solid #cfe6d8",
+              borderRadius: 999,
+              padding: "4px 12px",
+              marginBottom: 14,
+            }}
+          >
+            Privacy &amp; AI Transparency
+          </span>
+
+          <h1
+            style={{
+              margin: "0 0 10px",
+              fontSize: "clamp(1.65rem, 3.2vw, 2.2rem)",
+              lineHeight: 1.2,
+              fontWeight: 600,
+              color: "#132a20",
+            }}
+          >
+            How QalbSense Protects Your Reflections
+          </h1>
+
+          <p
+            style={{
+              margin: "0 0 14px",
+              fontSize: 15.5,
+              lineHeight: 1.65,
+              color: "#435c50",
+            }}
+          >
+            We believe trust requires clarity, not vague buzzwords. This page explains exactly what
+            is encrypted on your device, what is sent when you request an optional AI reflection,
+            how your browser session works, and the controls you hold over your sanctuary.
+          </p>
+
+          <div style={{ fontSize: 12.5, color: "#688074" }}>
+            Last updated: {LAST_UPDATED}
+          </div>
+        </header>
+
+        {/* At-a-glance Summary */}
+        <section
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+            gap: 14,
+            marginBottom: 22,
+          }}
+        >
+          {[
+            {
+              label: "Stored Journals",
+              value: "AES-256-GCM Encrypted",
+              detail: "Encrypted in your browser before being saved to Cloud Firestore.",
+            },
+            {
+              label: "Optional AI Reflect",
+              value: "Transient HTTPS Processing",
+              detail: "Unencrypted text is sent only when you ask AI to reflect or answer.",
+            },
+            {
+              label: "Ads & Data Resale",
+              value: "Strictly Zero",
+              detail: "No ad trackers, no selling reflections, no profiling.",
+            },
+          ].map((item) => (
+            <div
+              key={item.label}
+              style={{
+                background: "#ffffff",
+                border: "1px solid #dce5da",
+                borderRadius: 16,
+                padding: "18px 18px",
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.06em",
+                  color: "#5f796d",
+                  marginBottom: 6,
+                }}
+              >
+                {item.label}
+              </div>
+              <div
+                style={{
+                  fontSize: 15.5,
+                  fontWeight: 600,
+                  color: "#167754",
+                  marginBottom: 6,
+                }}
+              >
+                {item.value}
+              </div>
+              <div style={{ fontSize: 13.5, lineHeight: 1.5, color: "#4a6357" }}>
+                {item.detail}
+              </div>
+            </div>
+          ))}
+        </section>
+
+        {/* Detailed Sections */}
+        <main style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <PolicySection
+            number="01"
+            title="What Is Encrypted at Rest (Client-Side AES-256-GCM)"
+          >
+            <p>
+              When you save a journal entry, mood check-in, AI reflection, or weekly mirror summary
+              to your account, QalbSense encrypts those sensitive fields{" "}
+              <strong>inside your browser using AES-256-GCM</strong> before sending them to Cloud
+              Firestore.
+            </p>
+            <p>
+              If you set a personal Sanctuary Passphrase, your encryption key is derived locally via
+              PBKDF2 (100,000 iterations) and is never sent to our database. Anyone viewing the raw
+              Firestore database sees encrypted ciphertext rather than your readable journal entries.
+            </p>
+          </PolicySection>
+
+          <PolicySection
+            number="02"
+            title="Optional AI Processing (Why We Do Not Claim Blanket End-to-End Encryption)"
+          >
+            <p>
+              True end-to-end encryption means no server or third-party processor ever sees plaintext
+              at any point. Because AI models cannot read ciphertext to offer Qur’ān and Sunnah
+              guidance, <strong>QalbSense separates private storage from optional AI processing</strong>:
+            </p>
+            <ul style={{ margin: "10px 0 12px", paddingLeft: 20, lineHeight: 1.7 }}>
+              <li>
+                <strong>Save only:</strong> Encrypts your journal entry in your browser and stores
+                it in Firestore. Your text is <em>never</em> sent to an AI provider.
+              </li>
+              <li>
+                <strong>Reflect / Ask QalbSense / Weekly Mirror:</strong> Sends only the text needed
+                for that request over encrypted HTTPS to QalbSense’s backend server, which forwards
+                it to our configured AI inference providers (<strong>Groq</strong> and{" "}
+                <strong>Google Gemini</strong>) to generate your reflection or answer.
+              </li>
+            </ul>
+            <p>
+              QalbSense’s backend does <strong>not</strong> log your journal entries or questions to
+              server logs or analytics files. Once the reflection is returned to your browser, both
+              your entry and the reflection are encrypted locally before saving to Firestore.
+            </p>
+            <p style={{ fontSize: 13.5, color: "#526b5f" }}>
+              <strong>Practical tip:</strong> If you use AI features, we recommend avoiding full
+              legal names, addresses, phone numbers, or other sensitive identifying details in your
+              prompt text.
+            </p>
+          </PolicySection>
+
+          <PolicySection
+            number="03"
+            title="AI Provider Data Handling"
+          >
+            <p>
+              When you invoke an AI feature, your request is processed transiently by our AI
+              providers solely to generate the response:
+            </p>
+            <ul style={{ margin: "10px 0 0", paddingLeft: 20, lineHeight: 1.7 }}>
+              <li>
+                <strong>Groq (Primary Inference — Zero Data Retention Enabled):</strong> Processes
+                requests over TLS to return structured Qur’ān &amp; Sunnah reflections and answers.
+                Our Groq organization has <strong>Zero Data Retention (ZDR)</strong> enabled,
+                meaning Groq does not train models on your inputs or retain prompt/response content
+                after inference.
+              </li>
+              <li>
+                <strong>Google Gemini (Fallback Inference):</strong> Used when primary inference is
+                unavailable. Requests are transmitted over HTTPS under Google’s Gemini API terms.
+              </li>
+            </ul>
+          </PolicySection>
+
+          <PolicySection
+            number="04"
+            title="Browser Session & Local Device Security Model"
+          >
+            <p>
+              To keep your experience smooth while you read and write, your active vault encryption
+              key is held in your browser’s <code>sessionStorage</code> for the duration of your
+              tab session. Drafts and recent local UI state (such as your last viewed ayah or local
+              Q&amp;A history) are stored in <code>localStorage</code> and cleared automatically
+              when you sign out.
+            </p>
+            <p>
+              <strong>What this protects against — and what it does not:</strong> Client-side
+              encryption protects your saved reflections against unauthorized database exposure or
+              cloud storage breaches. It cannot protect against a compromised device, malicious
+              browser extensions with page access, or someone using your unlocked browser tab. Use
+              the <strong>Lock</strong> button in the Sanctuary Vault bar whenever you step away
+              from a shared device.
+            </p>
+          </PolicySection>
+
+          <PolicySection
+            number="05"
+            title="Your Controls & Account Data"
+          >
+            <ul style={{ margin: "6px 0 0", paddingLeft: 20, lineHeight: 1.75 }}>
+              <li>
+                <strong>Journal privately without AI:</strong> Choose <em>Save only</em> anytime to
+                keep entries strictly encrypted between your browser and Firestore.
+              </li>
+              <li>
+                <strong>Lock your vault in one tap:</strong> Click <em>Lock</em> in the Sanctuary
+                bar to immediately clear the active encryption key from browser session storage.
+              </li>
+              <li>
+                <strong>Sign out cleanly:</strong> Signing out clears your vault key, local drafts,
+                and cached session history from the browser.
+              </li>
+              <li>
+                <strong>Zero behavioral advertising:</strong> We do not run ad networks, sell user
+                data, or monetize your spiritual reflections.
+              </li>
+            </ul>
+          </PolicySection>
+        </main>
+
+        {/* Footer */}
+        <footer
+          style={{
+            marginTop: 32,
+            textAlign: "center",
+            fontSize: 13,
+            color: "#60796d",
+          }}
+        >
+          <p style={{ margin: "0 0 10px" }}>
+            Questions about privacy or security? Reach out via the QalbSense community channels.
+          </p>
+          <Link
+            to="/"
+            style={{
+              color: "#167754",
+              fontWeight: 600,
+              textDecoration: "none",
+            }}
+          >
+            Return to QalbSense →
+          </Link>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function PolicySection({ number, title, children }) {
+  return (
+    <section
+      style={{
+        background: "#ffffff",
+        border: "1px solid #dce5da",
+        borderRadius: 18,
+        padding: "24px 26px",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "baseline",
+          gap: 10,
+          marginBottom: 10,
+        }}
+      >
+        <span
+          style={{
+            fontSize: 12,
+            fontWeight: 700,
+            color: "#167754",
+            letterSpacing: "0.06em",
+          }}
+        >
+          {number}
+        </span>
+        <h2
+          style={{
+            margin: 0,
+            fontSize: 18,
+            fontWeight: 600,
+            color: "#132a20",
+          }}
+        >
+          {title}
+        </h2>
+      </div>
+      <div
+        style={{
+          fontSize: 14.8,
+          lineHeight: 1.7,
+          color: "#365044",
+        }}
+      >
+        {children}
+      </div>
+    </section>
+  );
+}

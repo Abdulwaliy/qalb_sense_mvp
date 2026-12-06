@@ -25,10 +25,12 @@ dist-ssr
 
 .vercel
 
-# Ignore local env files
+# Ignore local env files & service account keys
 .env
 .env.local
 server/.env
+*-firebase-adminsdk-*.json
+serviceAccountKey.json
 
 # Large Hadith SQL dumps & generated SQLite DB
 *.sql

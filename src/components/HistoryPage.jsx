@@ -789,7 +789,11 @@ export default function HistoryPage({ user, initialTab = "moods" }) {
           ═══════════════════════════════════════ */}
           {!loading && activeTab === "journals" && (
             <>
-              <SanctuaryLock user={user} onUnlocked={() => setReloadKey((k) => k + 1)} />
+              <SanctuaryLock
+                user={user}
+                onUnlocked={() => setReloadKey((k) => k + 1)}
+                onLocked={() => setReloadKey((k) => k + 1)}
+              />
               {scopedJournals.length > 0 && (
                 <div style={{
                   position: "relative", overflow: "hidden", margin: "4px 20px 14px", padding: "18px 18px 16px",

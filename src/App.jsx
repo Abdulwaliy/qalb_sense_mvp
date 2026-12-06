@@ -15,6 +15,7 @@ const ReflectionHistory = lazy(() => import("./components/ReflectionHistory.jsx"
 const WeeklyDigest = lazy(() => import("./components/WeeklyDigest.jsx"));
 const SunnahQA = lazy(() => import("./components/SunnahQA.jsx"));
 const ComingSoon = lazy(() => import("./components/ComingSoon.jsx"));
+const PrivacyPage = lazy(() => import("./components/PrivacyPage.jsx"));
 
 function RouteFallback() {
   return (
@@ -28,6 +29,7 @@ function AppRoutes({ user, onVerified }) {
       <Routes>
         <Route path="/login" element={<Auth user={user} initialMode="login" />} />
         <Route path="/signup" element={<Auth user={user} initialMode="signup" />} />
+        <Route path="/privacy" element={<PrivacyPage user={user} />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -52,6 +54,7 @@ function AppRoutes({ user, onVerified }) {
       <Route path="/weekly-digest" element={<WeeklyDigest user={user} />} />
       <Route path="/sunnah-qa" element={<SunnahQA user={user} />} />
       <Route path="/coming-soon" element={<ComingSoon user={user} />} />
+      <Route path="/privacy" element={<PrivacyPage user={user} />} />
       <Route path="/admin/blog" element={<BlogAdmin user={user} />} />
       <Route path="/login" element={<Navigate to="/" replace />} />
       <Route path="/signup" element={<Navigate to="/" replace />} />
@@ -211,6 +214,7 @@ function App() {
           <Route path="/waitlist" element={<WaitlistPage />} />
           <Route path="/blog" element={<BlogPage user={user} />} />
           <Route path="/blog/:slug" element={<BlogPage user={user} />} />
+          <Route path="/privacy" element={<PrivacyPage user={user} />} />
           <Route path="/admin/blog" element={<BlogAdmin user={user} />} />
           <Route path="/login" element={<Auth user={user} initialMode="login" onVerified={handleUserVerified} />} />
           <Route path="/signup" element={<Auth user={user} initialMode="signup" onVerified={handleUserVerified} />} />

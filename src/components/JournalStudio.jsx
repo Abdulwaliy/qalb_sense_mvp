@@ -187,7 +187,9 @@ export default function JournalStudio({ user }) {
   const [scopeNotice, setScopeNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [savingJournal, setSavingJournal] = useState(false);
+  const [aiConsentOpen, setAiConsentOpen] = useState(false);
   const [toast, setToast] = useState(null);
+  const aiConsentKey = `qalbsense_ai_consent_v1_${user?.uid || "guest"}`;
 
   // Voice Dictation (Web Speech API)
   const [isListening, setIsListening] = useState(false);
@@ -324,11 +326,23 @@ export default function JournalStudio({ user }) {
     }
   };
 
-  const handleReflection = async () => {
+  const handleReflection = async (bypassConsent = false) => {
     if (!user) return;
     if (!journal.trim()) {
       showToast("Please write a brief thought first", "amber");
       return;
+    }
+    if (!bypassConsent) {
+      let consented = false;
+      try {
+        consented = localStorage.getItem(aiConsentKey) === "accepted";
+      } catch {
+        consented = false;
+      }
+      if (!consented) {
+        setAiConsentOpen(true);
+        return;
+      }
     }
     setLoading(true);
     setReflection("");
@@ -671,7 +685,7 @@ export default function JournalStudio({ user }) {
               </button>
               <button
                 className="qalb-btn-primary"
-                onClick={handleReflection}
+                onClick={() => handleReflection(false)}
                 disabled={loading || !journal.trim()}
                 title="Reflect (Ctrl/⌘ + Enter)"
                 style={{ flex: 2 }}
@@ -689,6 +703,21 @@ export default function JournalStudio({ user }) {
                 )}
               </button>
             </div>
+            <p
+              style={{
+                margin: "10px 2px 0",
+                fontSize: 11.5,
+                lineHeight: 1.5,
+                color: "#6b7e73",
+              }}
+            >
+              <strong>Save only</strong> stays encrypted in your vault (no AI).{" "}
+              <strong>Reflect</strong> sends this entry over HTTPS to our AI provider (Groq/Gemini)
+              for Qur’ān &amp; Sunnah guidance — avoid full names or sensitive IDs.{" "}
+              <Link to="/privacy" style={{ color: "#167754", fontWeight: 600, textDecoration: "none" }}>
+                Privacy policy
+              </Link>
+            </p>
           </SectionCard>
 
           {/* ── REOPEN REFLECTION PILL ── */}
@@ -965,6 +994,130 @@ export default function JournalStudio({ user }) {
                       </button>
                     );
                   })}
+                </div>
+              </div>
+            </div>,
+            document.body
+          )}
+          {aiConsentOpen && createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="ai-privacy-consent-title"
+              onClick={() => setAiConsentOpen(false)}
+              style={{
+                position: "fixed",
+                inset: 0,
+                zIndex: 10000,
+                background: "rgba(13, 30, 22, 0.54)",
+                backdropFilter: "blur(6px)",
+                WebkitBackdropFilter: "blur(6px)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 16,
+              }}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: "100%",
+                  maxWidth: 420,
+                  background: "#ffffff",
+                  border: "1px solid #dce6dc",
+                  borderRadius: 20,
+                  padding: "22px 22px 20px",
+                  boxShadow: "0 20px 56px rgba(7, 27, 18, 0.22)",
+                  fontFamily: "'DM Sans', sans-serif",
+                  color: "#1d3129",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                      color: "#167754",
+                      background: "#edf6f0",
+                      border: "1px solid #cfe6d8",
+                      borderRadius: 999,
+                      padding: "3px 10px",
+                    }}
+                  >
+                    AI Privacy Notice
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Close privacy notice"
+                    onClick={() => setAiConsentOpen(false)}
+                    style={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: 999,
+                      border: "1px solid #dce6dc",
+                      background: "#f7faf7",
+                      color: "#3d5247",
+                      fontSize: 14,
+                      cursor: "pointer",
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <h3
+                  id="ai-privacy-consent-title"
+                  style={{ margin: "0 0 8px", fontSize: 18, fontWeight: 700, color: "#0d2419" }}
+                >
+                  Before Your First AI Reflection
+                </h3>
+
+                <p style={{ margin: "0 0 10px", fontSize: 13.5, lineHeight: 1.6, color: "#42594e" }}>
+                  Your saved journals are encrypted in your browser (AES-256-GCM) before storage in
+                  Cloud Firestore.
+                </p>
+                <p style={{ margin: "0 0 10px", fontSize: 13.5, lineHeight: 1.6, color: "#42594e" }}>
+                  When you tap <strong>Reflect</strong>, this journal text is sent over HTTPS to
+                  QalbSense’s backend and our AI provider (<strong>Groq</strong> or{" "}
+                  <strong>Google Gemini</strong>) solely to generate Qur’ān &amp; Sunnah guidance.
+                  Both your entry and reflection are then encrypted locally before saving.
+                </p>
+                <p style={{ margin: "0 0 16px", fontSize: 12.5, lineHeight: 1.55, color: "#5e7569" }}>
+                  Prefer never to send text to AI? Use <strong>Save only</strong> anytime.{" "}
+                  <Link
+                    to="/privacy"
+                    onClick={() => setAiConsentOpen(false)}
+                    style={{ color: "#167754", fontWeight: 600, textDecoration: "none" }}
+                  >
+                    Read Privacy &amp; AI Policy →
+                  </Link>
+                </p>
+
+                <div style={{ display: "flex", gap: 10 }}>
+                  <button
+                    type="button"
+                    className="qalb-btn-secondary"
+                    onClick={() => setAiConsentOpen(false)}
+                    style={{ flex: 1 }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="qalb-btn-primary"
+                    onClick={() => {
+                      try {
+                        localStorage.setItem(aiConsentKey, "accepted");
+                      } catch { /* ignore */ }
+                      setAiConsentOpen(false);
+                      handleReflection(true);
+                    }}
+                    style={{ flex: 1.6 }}
+                  >
+                    I understand — Reflect
+                  </button>
                 </div>
               </div>
             </div>,

@@ -164,7 +164,7 @@ function LandingPage() {
             <a className="landing-text-link" href="#preview">See Inside the App ↓</a>
           </div>
           <p className="landing-privacy-note">
-            End-to-end encrypted · Zero ads · Strictly rooted in Qur’an &amp; Sunnah
+            Client-side encrypted storage · Zero ads · Strictly rooted in Qur’an &amp; Sunnah
           </p>
         </div>
 
@@ -392,15 +392,15 @@ function LandingPage() {
           <span className="landing-section-kicker">An Amānah (Sacred Trust)</span>
           <h2>Your Reflections <em>Are an Amānah.</em></h2>
           <p className="landing-trust-lead">
-            Sharing your spiritual struggles, personal doubts, and emotional burdens requires trust. What you entrust to QalbSense deserves to be treated with care, dignity, and confidentiality. We regard your reflections as an <em>Amānah</em> (trust), protecting them through ethical commitments and end-to-end encryption.
+            Sharing your spiritual struggles, personal doubts, and emotional burdens requires trust. What you entrust to QalbSense deserves to be treated with care, dignity, and honesty. We regard your reflections as an <em>Amānah</em> (trust)—encrypting your saved archive on your device and explaining clearly how optional AI guidance works.
           </p>
         </div>
         <div className="landing-trust-grid">
           <article>
             <span>01</span>
-            <h3>End-to-End Encrypted</h3>
+            <h3>Encrypted at Rest, Clear on AI</h3>
             <p>
-              Your moods, journal entries, reflections, and weekly summaries are encrypted on your device before being stored, keeping your personal reflections private.
+              Saved moods, journals, reflections, and weekly summaries are encrypted in your browser (AES-256-GCM) before storage. When you choose AI features like Reflect or Ask QalbSense, only that request’s text is sent over HTTPS to our backend and AI provider to generate your response.
             </p>
           </article>
           <article>
@@ -426,7 +426,10 @@ function LandingPage() {
           </article>
         </div>
         <p className="landing-trust-note" style={{ textDecoration: "none" }}>
-          A quiet space for reflection and reconnection, not another social feed.
+          A quiet space for reflection and reconnection, not another social feed.{" "}
+          <Link to="/privacy" style={{ color: "#167754", fontWeight: 700, textDecoration: "underline", textUnderlineOffset: 3 }}>
+            Read our Privacy &amp; AI Transparency Policy →
+          </Link>
         </p>
       </section>
 
@@ -459,6 +462,7 @@ function LandingPage() {
             <nav className="landing-footer-col" aria-label="Platform links">
               <span className="landing-footer-heading">Platform</span>
               <Link to="/blog">Tazkiyah Blog</Link>
+              <Link to="/privacy">Privacy &amp; AI Policy</Link>
               <Link to="/waitlist">Join the Waitlist</Link>
               <Link to="/login">Sign In</Link>
               <button

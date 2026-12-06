@@ -194,6 +194,15 @@ export async function decryptText(value, uid) {
   }
 }
 
+export function lockVault(uid) {
+  if (!uid || typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(vaultSessionKey(uid));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function clearLocalUserSession() {
   try {
     Object.keys(sessionStorage).forEach((k) => {
@@ -203,8 +212,11 @@ export function clearLocalUserSession() {
       if (
         k.startsWith("qalbsense_journal_draft_") ||
         k.startsWith("qalbsense_latest_mood_") ||
+        k.startsWith("qalbsense_last_ayah_") ||
         k.startsWith("qalbsense_sunnah_qa_recent_") ||
-        k.startsWith("qalbsense_sunnah_ai_suggestions_")
+        k.startsWith("qalbsense_sunnah_qa_history_") ||
+        k.startsWith("qalbsense_sunnah_ai_suggestions_") ||
+        k === "qalbsense_email_link_pending"
       ) {
         localStorage.removeItem(k);
       }

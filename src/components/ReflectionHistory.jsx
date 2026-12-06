@@ -433,7 +433,11 @@ export default function ReflectionHistory({ user }) {
           </header>
 
           {!loading && (
-            <SanctuaryLock user={user} onUnlocked={() => setReloadKey((k) => k + 1)} />
+            <SanctuaryLock
+              user={user}
+              onUnlocked={() => setReloadKey((k) => k + 1)}
+              onLocked={() => setReloadKey((k) => k + 1)}
+            />
           )}
 
           {/* ── LOADING ── */}

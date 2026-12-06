@@ -11,6 +11,7 @@ function WaitlistPage() {
   const [status, setStatus] = useState("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [waitlistId, setWaitlistId] = useState("");
+  const [feedbackToken, setFeedbackToken] = useState("");
   const [showFollowup, setShowFollowup] = useState(false);
   const [interests, setInterests] = useState([]);
   const [followupStatus, setFollowupStatus] = useState("idle");
@@ -40,11 +41,12 @@ function WaitlistPage() {
     try {
       const result = await joinWaitlist(normalizedEmail);
       setWaitlistId(result.waitlistId || "");
+      setFeedbackToken(result.feedbackToken || "");
       setStatus(result.duplicate ? "duplicate" : "success");
     } catch (error) {
       console.error("Unable to join the QalbSense waitlist:", error);
-      setStatus("error");
-      setErrorMessage("Something went wrong. Please try again.");
+      setStatus(error?.status === 400 ? "invalid" : "error");
+      setErrorMessage(error?.message || "Something went wrong. Please try again.");
     }
   }
 
@@ -62,7 +64,7 @@ function WaitlistPage() {
 
     setFollowupStatus("submitting");
     try {
-      await submitWaitlistFeedback(waitlistId, interests);
+      await submitWaitlistFeedback(waitlistId, interests, feedbackToken);
       setFollowupStatus("success");
     } catch (error) {
       console.error("Unable to save QalbSense waitlist feedback:", error);
@@ -138,54 +140,56 @@ function WaitlistPage() {
                 Priority Wave 1 beta access, a direct line to the founding creators, and grandfathered lifetime founding privileges.
               </div>
 
-              {!showFollowup ? (
-                <div style={{ marginTop: 20 }}>
-                  <button
-                    className="qs-btn-sub"
-                    type="button"
-                    onClick={() => setShowFollowup(true)}
-                  >
-                    Help shape QalbSense →
-                  </button>
-                </div>
-              ) : followupStatus === "success" ? (
-                <p style={{ marginTop: 18, color: "var(--qs-accent)", fontSize: 13 }} role="status">
-                  ✓ Thank you. Your input directly influences what we build next.
-                </p>
-              ) : (
-                <form className="qs-followup-box" onSubmit={handleFollowupSubmit}>
-                  <p className="qs-followup-title">What part of your inner life needs the most healing?</p>
-                  <div className="qs-interest-grid">
-                    {interestOptions.map((item) => (
-                      <button
-                        key={item}
-                        className={`qs-interest-btn${interests.includes(item) ? " selected" : ""}`}
-                        type="button"
-                        aria-pressed={interests.includes(item)}
-                        onClick={() => toggleInterest(item)}
-                      >
-                        {item}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="qs-followup-actions">
+              {feedbackToken && (
+                !showFollowup ? (
+                  <div style={{ marginTop: 20 }}>
                     <button
                       className="qs-btn-sub"
-                      type="submit"
-                      disabled={interests.length === 0 || followupStatus === "submitting"}
-                    >
-                      {followupStatus === "submitting" ? "Saving…" : "Save Preferences"}
-                    </button>
-                    <button
-                      className="qs-btn-skip"
                       type="button"
-                      onClick={() => setShowFollowup(false)}
+                      onClick={() => setShowFollowup(true)}
                     >
-                      Skip
+                      Help shape QalbSense →
                     </button>
                   </div>
-                </form>
+                ) : followupStatus === "success" ? (
+                  <p style={{ marginTop: 18, color: "var(--qs-accent)", fontSize: 13 }} role="status">
+                    ✓ Thank you. Your input directly influences what we build next.
+                  </p>
+                ) : (
+                  <form className="qs-followup-box" onSubmit={handleFollowupSubmit}>
+                    <p className="qs-followup-title">What part of your inner life needs the most healing?</p>
+                    <div className="qs-interest-grid">
+                      {interestOptions.map((item) => (
+                        <button
+                          key={item}
+                          className={`qs-interest-btn${interests.includes(item) ? " selected" : ""}`}
+                          type="button"
+                          aria-pressed={interests.includes(item)}
+                          onClick={() => toggleInterest(item)}
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="qs-followup-actions">
+                      <button
+                        className="qs-btn-sub"
+                        type="submit"
+                        disabled={interests.length === 0 || followupStatus === "submitting"}
+                      >
+                        {followupStatus === "submitting" ? "Saving…" : "Save Preferences"}
+                      </button>
+                      <button
+                        className="qs-btn-skip"
+                        type="button"
+                        onClick={() => setShowFollowup(false)}
+                      >
+                        Skip
+                      </button>
+                    </div>
+                  </form>
+                )
               )}
             </div>
           ) : (

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   hasVaultConfigured,
   isVaultUnlocked,
+  lockVault,
   unlockVaultWithPassphrase,
 } from "../utils/crypto.js";
 
-export default function SanctuaryLock({ user, onUnlocked }) {
+export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
   const uid = user?.uid;
   const [configured, setConfigured] = useState(false);
   const [unlocked, setUnlocked] = useState(() => isVaultUnlocked(uid));
@@ -25,7 +27,7 @@ export default function SanctuaryLock({ user, onUnlocked }) {
 
   if (!uid || checking) return null;
 
-  // Automatically unlocked on login/signup: show calm status pill
+  // Automatically unlocked on login/signup: show calm, accurate status pill
   if (unlocked) {
     return (
       <div
@@ -38,13 +40,42 @@ export default function SanctuaryLock({ user, onUnlocked }) {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: 8,
+          flexWrap: "wrap",
           fontSize: 11.5,
           color: "#167754",
           fontWeight: 600,
         }}
       >
-        <span>🔒 End-to-end encrypted</span>
-        <span style={{ fontSize: 10.5, opacity: 0.8 }}>Private to your account</span>
+        <span>🔒 Storage encrypted (AES-256)</span>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+          <Link
+            to="/privacy"
+            style={{ fontSize: 10.5, color: "#167754", opacity: 0.88, textDecoration: "underline", textUnderlineOffset: 2 }}
+          >
+            How privacy works
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              lockVault(uid);
+              setUnlocked(false);
+              onLocked?.();
+            }}
+            style={{
+              border: "1px solid #bfdcc4",
+              background: "#ffffff",
+              color: "#167754",
+              borderRadius: 999,
+              padding: "2px 9px",
+              fontSize: 10.5,
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            Lock
+          </button>
+        </div>
       </div>
     );
   }

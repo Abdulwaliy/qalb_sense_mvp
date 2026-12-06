@@ -28,6 +28,7 @@ import {
   matchVerifiedSunnah,
   verifySunnahEntry,
 } from "./sunnahService.js";
+import { getAdminFirestore, FieldValue } from "./firebaseAdmin.js";
 import { retrieveSemanticBlogRecommendation } from "./ragService.js";
 import { retrievePsychologyHadiths, getPsychologyThemes } from "./sunnahRagService.js";
 import {
@@ -1470,10 +1471,11 @@ app.post("/api/sunnah-qa/feedback", async (req, res) => {
 
     const dataDir = path.join(__dirname, "data");
     fs.mkdirSync(dataDir, { recursive: true });
+    // Privacy: do not persist plaintext user question text on the server.
     const entry = {
       timestamp: new Date().toISOString(),
       rating,
-      question: question.slice(0, 400),
+      questionLength: question.length,
       ayahKey: String(req.body?.ayahKey || ""),
       sourceRefs: Array.isArray(req.body?.sourceRefs) ? req.body.sourceRefs.slice(0, 5) : [],
     };
@@ -1482,6 +1484,111 @@ app.post("/api/sunnah-qa/feedback", async (req, res) => {
   } catch (err) {
     console.error("❌ /api/sunnah-qa/feedback error:", err);
     return res.status(500).json({ error: "Failed to save feedback" });
+  }
+});
+
+/* ---------------- Waitlist (Trusted Backend via Firebase Admin) ---------------- */
+app.post("/api/waitlist", async (req, res) => {
+  try {
+    const rl = checkAuthRateLimit(getClientIp(req), "waitlist-join", 10, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return res.status(429).json({
+        error: `Too many requests. Please wait ${rl.retryAfterSec}s and try again.`,
+      });
+    }
+
+    const validation = await runFullEmailValidation(req.body?.email);
+    if (!validation.valid) {
+      return res.status(400).json({ error: validation.reason });
+    }
+
+    const db = getAdminFirestore();
+    const docId = encodeURIComponent(validation.email);
+    const ref = db.collection("waitlist").doc(docId);
+    const existing = await ref.get();
+
+    if (existing.exists) {
+      // Do not return document data or feedbackToken on duplicate signups.
+      return res.json({ ok: true, duplicate: true });
+    }
+
+    const feedbackToken = crypto.randomBytes(24).toString("hex");
+    const feedbackTokenHash = crypto.createHash("sha256").update(feedbackToken).digest("hex");
+
+    await ref.set({
+      email: validation.email,
+      createdAt: FieldValue.serverTimestamp(),
+      source: "landing-page",
+      feedbackTokenHash,
+    });
+
+    return res.status(201).json({
+      ok: true,
+      duplicate: false,
+      waitlistId: docId,
+      feedbackToken,
+    });
+  } catch (err) {
+    console.error("❌ /api/waitlist error:", err.message);
+    return res.status(500).json({ error: "Unable to join the waitlist right now. Please try again." });
+  }
+});
+
+app.post("/api/waitlist/feedback", async (req, res) => {
+  try {
+    const rl = checkAuthRateLimit(getClientIp(req), "waitlist-feedback", 15, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return res.status(429).json({
+        error: `Too many requests. Please wait ${rl.retryAfterSec}s and try again.`,
+      });
+    }
+
+    const waitlistId = String(req.body?.waitlistId || "").trim();
+    const feedbackToken = String(req.body?.feedbackToken || "").trim();
+    const rawInterests = Array.isArray(req.body?.interests) ? req.body.interests : [];
+    const interests = rawInterests
+      .map((item) => String(item || "").trim())
+      .filter((item) => item.length > 0 && item.length <= 120)
+      .slice(0, 10);
+
+    if (!waitlistId || waitlistId.length > 320 || !feedbackToken || interests.length === 0) {
+      return res.status(400).json({ error: "Waitlist feedback payload is incomplete." });
+    }
+
+    const db = getAdminFirestore();
+    const ref = db.collection("waitlist").doc(waitlistId);
+    const snap = await ref.get();
+
+    if (!snap.exists) {
+      return res.status(403).json({ error: "Unauthorized feedback submission." });
+    }
+
+    const data = snap.data() || {};
+    const expectedHash = typeof data.feedbackTokenHash === "string" ? data.feedbackTokenHash : "";
+    if (!expectedHash || data.feedbackSubmittedAt) {
+      return res.status(403).json({ error: "Feedback has already been submitted or token expired." });
+    }
+
+    const providedHash = crypto.createHash("sha256").update(feedbackToken).digest("hex");
+    const expectedBuf = Buffer.from(expectedHash, "hex");
+    const providedBuf = Buffer.from(providedHash, "hex");
+    if (
+      expectedBuf.length !== providedBuf.length ||
+      !crypto.timingSafeEqual(expectedBuf, providedBuf)
+    ) {
+      return res.status(403).json({ error: "Invalid feedback token." });
+    }
+
+    await ref.update({
+      interests,
+      feedbackSubmittedAt: FieldValue.serverTimestamp(),
+      feedbackTokenHash: FieldValue.delete(),
+    });
+
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("❌ /api/waitlist/feedback error:", err.message);
+    return res.status(500).json({ error: "Unable to save waitlist feedback." });
   }
 });
 
