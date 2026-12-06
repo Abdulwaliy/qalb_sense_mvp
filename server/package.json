@@ -9,6 +9,7 @@
     "import-hadith": "node scripts/importHadithSql.mjs",
     "import-quran": "node scripts/importQuranSql.mjs",
     "embed-rag": "node scripts/buildEmbeddings.mjs",
+    "fetch-db": "node scripts/fetchDb.mjs",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "engines": {
