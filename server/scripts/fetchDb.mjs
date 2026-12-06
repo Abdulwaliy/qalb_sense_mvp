@@ -50,14 +50,18 @@ async function main() {
     throw new Error(`Download failed (HTTP ${res.status}): ${errText.slice(0, 200)}`);
   }
 
+  const cleanUrl = dbUrl.toLowerCase().split("?")[0];
+  const isBrotli = cleanUrl.endsWith(".br");
   const isGzip =
-    dbUrl.toLowerCase().split("?")[0].endsWith(".gz") ||
-    /gzip/i.test(res.headers.get("content-type") || "");
+    cleanUrl.endsWith(".gz") ||
+    (!isBrotli && /gzip/i.test(res.headers.get("content-type") || ""));
 
   try {
     const webStream = Readable.fromWeb(res.body);
     const outStream = fs.createWriteStream(TMP_PATH);
-    if (isGzip) {
+    if (isBrotli) {
+      await pipeline(webStream, zlib.createBrotliDecompress(), outStream);
+    } else if (isGzip) {
       await pipeline(webStream, zlib.createGunzip(), outStream);
     } else {
       await pipeline(webStream, outStream);
