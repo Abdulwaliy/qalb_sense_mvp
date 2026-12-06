@@ -1,5 +1,5 @@
 import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
-import { db } from "./firebase.js";
+import { auth, db } from "./firebase.js";
 import { getUserMoods } from "./moodService.js";
 import { getUserReflections } from "./reflectionService.js";
 import { getPublishedBlogs, getUserBlogReads } from "./blogService.js";
@@ -13,9 +13,17 @@ async function postWeeklyDigest(baseUrl, payload, timeoutMs = 45000) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
+    const headers = { "Content-Type": "application/json" };
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+    } catch {
+      // Let server respond 401 cleanly if token retrieval fails.
+    }
+
     const res = await fetch(`${baseUrl}/api/weekly-digest`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(payload),
       signal: controller.signal,
     });

@@ -1,13 +1,29 @@
+import { auth } from "./firebase.js";
+
 const REMOTE_API_URL = "https://qalb-sense-mvp.onrender.com";
+
+async function getAuthHeaders() {
+  const headers = { "Content-Type": "application/json" };
+  try {
+    const token = await auth.currentUser?.getIdToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+  } catch {
+    // Let backend return 401 cleanly if token retrieval fails.
+  }
+  return headers;
+}
 
 async function postReflection(baseUrl, payload, timeoutMs = 45000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
+    const headers = await getAuthHeaders();
     const res = await fetch(`${baseUrl}/api/reflection`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
@@ -172,17 +188,26 @@ export const askSunnahQA = async (question, context = {}) => {
   };
 
   let lastErr = null;
+  const headers = await getAuthHeaders();
   for (const url of urls) {
     try {
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) return data;
-      lastErr = new Error(data?.error || data?.details || `Server returned ${res.status}`);
+      const err = new Error(data?.error || data?.details || `Server returned ${res.status}`);
+      err.status = res.status;
+      if (res.status === 400 || res.status === 401 || res.status === 413 || res.status === 429) {
+        throw err;
+      }
+      lastErr = err;
     } catch (err) {
+      if (err?.status === 400 || err?.status === 401 || err?.status === 413 || err?.status === 429) {
+        throw err;
+      }
       lastErr = err;
     }
   }
@@ -201,11 +226,12 @@ export const fetchSunnahSuggestions = async ({ recentMoods = [], journalThemes =
     ? ["http://localhost:5000/api/sunnah-qa/suggestions", `${REMOTE_API_URL}/api/sunnah-qa/suggestions`]
     : [`${REMOTE_API_URL}/api/sunnah-qa/suggestions`];
 
+  const headers = await getAuthHeaders();
   for (const url of urls) {
     try {
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ recentMoods, journalThemes, refreshSeed }),
       });
       if (res.ok) {
@@ -233,11 +259,12 @@ export const submitSunnahQAFeedback = async ({ question, rating, ayahKey = "", s
     ? ["http://localhost:5000/api/sunnah-qa/feedback", `${REMOTE_API_URL}/api/sunnah-qa/feedback`]
     : [`${REMOTE_API_URL}/api/sunnah-qa/feedback`];
 
+  const headers = await getAuthHeaders();
   for (const url of urls) {
     try {
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ question, rating, ayahKey, sourceRefs }),
       });
       if (res.ok) return true;

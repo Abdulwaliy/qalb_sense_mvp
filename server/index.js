@@ -28,7 +28,15 @@ import {
   matchVerifiedSunnah,
   verifySunnahEntry,
 } from "./sunnahService.js";
-import { getAdminFirestore, FieldValue } from "./firebaseAdmin.js";
+import { getAdminFirestore, FieldValue, isFirebaseAdminConfigured } from "./firebaseAdmin.js";
+import {
+  buildCorsOptions,
+  createAiGuard,
+  createPublicReadRateLimit,
+  getAbuseMetrics,
+  requireFirebaseAuth,
+  securityErrorHandler,
+} from "./securityMiddleware.js";
 import { retrieveSemanticBlogRecommendation } from "./ragService.js";
 import { retrievePsychologyHadiths, getPsychologyThemes } from "./sunnahRagService.js";
 import {
@@ -53,8 +61,60 @@ dotenv.config({ path: path.resolve(__dirname, ".env") });
 dotenv.config();
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+app.set("trust proxy", 1);
+app.use(cors(buildCorsOptions()));
+app.use(express.json({ limit: "32kb" }));
+
+const reflectionGuard = createAiGuard({
+  bucket: "reflection",
+  ipMax: 15,
+  userMax: 10,
+  windowMs: 15 * 60 * 1000,
+  dailyUserQuota: Number(process.env.DAILY_REFLECTION_QUOTA || 30),
+  quotaLabel: "AI reflections",
+});
+const weeklyDigestGuard = createAiGuard({
+  bucket: "weekly-digest",
+  ipMax: 6,
+  userMax: 4,
+  windowMs: 15 * 60 * 1000,
+  dailyUserQuota: Number(process.env.DAILY_DIGEST_QUOTA || 5),
+  quotaLabel: "weekly mirrors",
+});
+const sunnahQaGuard = createAiGuard({
+  bucket: "sunnah-qa",
+  ipMax: 20,
+  userMax: 15,
+  windowMs: 15 * 60 * 1000,
+  dailyUserQuota: Number(process.env.DAILY_QA_QUOTA || 40),
+  quotaLabel: "Ask QalbSense questions",
+});
+const sunnahSuggestionsGuard = createAiGuard({
+  bucket: "sunnah-suggestions",
+  ipMax: 25,
+  userMax: 20,
+  windowMs: 15 * 60 * 1000,
+  dailyUserQuota: 60,
+  quotaLabel: "prompt suggestions",
+});
+const sunnahFeedbackGuard = createAiGuard({
+  bucket: "sunnah-feedback",
+  ipMax: 25,
+  userMax: 20,
+  windowMs: 15 * 60 * 1000,
+  dailyUserQuota: 60,
+  quotaLabel: "feedback submissions",
+});
+const publicReadLimiter = createPublicReadRateLimit({
+  bucket: "scripture-read",
+  ipMax: 90,
+  windowMs: 60 * 1000,
+});
+const tafsirLimiter = createPublicReadRateLimit({
+  bucket: "tafsir-read",
+  ipMax: 30,
+  windowMs: 5 * 60 * 1000,
+});
 
 const PRIMARY_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 const FALLBACK_MODEL = "openai/gpt-oss-20b";
@@ -365,6 +425,8 @@ app.get("/health", (req, res) => {
     quranEnv: process.env.QURAN_ENV || "production",
     hadithDbConfigured: isHadithDbConfigured(),
     hadithCount: getHadithCount(),
+    firebaseAdminConfigured: isFirebaseAdminConfigured(),
+    abuseMetrics: getAbuseMetrics(),
   });
 });
 
@@ -630,7 +692,7 @@ app.post("/api/auth/verify-otp", (req, res) => {
 });
 
 /* ---------------- Ayah of the Day Route ---------------- */
-app.get("/api/ayah", async (req, res) => {
+app.get("/api/ayah", publicReadLimiter, async (req, res) => {
   try {
     const mood = req.query.mood || "neutral";
     const ayah = await getMoodAyah(mood);
@@ -652,7 +714,7 @@ STRICT RULES:
 2. VERSE-FOCUSED ONLY: Omit Surah introductions, virtues of reciting the Surah, and commentary on other verses in the passage unless a brief phrase is directly needed to clarify this exact verse.
 3. READABILITY: Write 1 to 2 clean, warm, faithful paragraphs (about 75-150 words total) in plain English. Do NOT use markdown headings, bullet lists, or meta-commentary like "According to the excerpt" or "Here is the summary". Jump straight into Ibn Kathir's explanation of the verse.`;
 
-app.get("/api/tafsir", async (req, res) => {
+app.get("/api/tafsir", tafsirLimiter, async (req, res) => {
   try {
     const verseKey = String(req.query.key || "").trim();
     if (!verseKey) {
@@ -723,7 +785,7 @@ function checkBasicJournalValidity(journal = "") {
 }
 
 /* ---------------- Reflection Route ---------------- */
-app.post("/api/reflection", async (req, res) => {
+app.post("/api/reflection", requireFirebaseAuth, reflectionGuard, async (req, res) => {
   console.log("🔥 Reflection route HIT");
 
   try {
@@ -732,6 +794,11 @@ app.post("/api/reflection", async (req, res) => {
     if (!mood || !journal) {
       return res.status(400).json({
         error: "Mood and journal are required",
+      });
+    }
+    if (String(journal).length > 6000) {
+      return res.status(413).json({
+        error: "Journal entry is too long for AI reflection (max 6,000 characters). You can shorten it or use 'Save only'.",
       });
     }
 
@@ -955,7 +1022,7 @@ function parseWeeklyDigestResponse(raw = "") {
   };
 }
 
-app.post("/api/weekly-digest", async (req, res) => {
+app.post("/api/weekly-digest", requireFirebaseAuth, weeklyDigestGuard, async (req, res) => {
   try {
     if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
       return res.status(500).json({ error: "Missing AI API key on server" });
@@ -1090,11 +1157,11 @@ app.post("/api/weekly-digest", async (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 /* ---------------- SunnahSource Hadith API Routes ---------------- */
-app.get("/api/sunnah/collections", (_req, res) => {
+app.get("/api/sunnah/collections", publicReadLimiter, (_req, res) => {
   res.json({ collections: getConfiguredCollections() });
 });
 
-app.get("/api/sunnah/hadith", async (req, res) => {
+app.get("/api/sunnah/hadith", publicReadLimiter, async (req, res) => {
   try {
     const book = String(req.query.book || "bukhari").trim().toLowerCase();
     const number = String(req.query.number || "").trim();
@@ -1112,7 +1179,7 @@ app.get("/api/sunnah/hadith", async (req, res) => {
   }
 });
 
-app.get("/api/sunnah/browse", async (req, res) => {
+app.get("/api/sunnah/browse", publicReadLimiter, async (req, res) => {
   try {
     const book = String(req.query.book || "hisn").trim().toLowerCase();
     const page = Number(req.query.page || 1);
@@ -1200,7 +1267,7 @@ async function refineSunnahQAAnswer({
   });
 }
 
-app.post("/api/sunnah-qa", async (req, res) => {
+app.post("/api/sunnah-qa", requireFirebaseAuth, sunnahQaGuard, async (req, res) => {
   try {
     const question = String(req.body?.question || "").trim();
     const moodContext = String(req.body?.moodContext || "").trim();
@@ -1208,6 +1275,9 @@ app.post("/api/sunnah-qa", async (req, res) => {
 
     if (!question || question.length < 3) {
       return res.status(400).json({ error: "Please enter a question" });
+    }
+    if (question.length > 1200) {
+      return res.status(413).json({ error: "Question is too long (max 1,200 characters)." });
     }
     if (isClearlyOutOfScopeQuestion(question)) {
       return res.json({
@@ -1398,7 +1468,7 @@ function normalizeSuggestionTopic(rawTopic = "") {
   return out || firstPart.slice(0, 20);
 }
 
-app.post("/api/sunnah-qa/suggestions", async (req, res) => {
+app.post("/api/sunnah-qa/suggestions", requireFirebaseAuth, sunnahSuggestionsGuard, async (req, res) => {
   try {
     if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
       return res.status(500).json({ error: "Missing AI API key on server" });
@@ -1461,7 +1531,7 @@ app.post("/api/sunnah-qa/suggestions", async (req, res) => {
   }
 });
 
-app.post("/api/sunnah-qa/feedback", async (req, res) => {
+app.post("/api/sunnah-qa/feedback", requireFirebaseAuth, sunnahFeedbackGuard, async (req, res) => {
   try {
     const rating = String(req.body?.rating || "").trim();
     const question = String(req.body?.question || "").trim();
@@ -1591,6 +1661,8 @@ app.post("/api/waitlist/feedback", async (req, res) => {
     return res.status(500).json({ error: "Unable to save waitlist feedback." });
   }
 });
+
+app.use(securityErrorHandler);
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server running on port ${PORT}`);

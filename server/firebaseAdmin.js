@@ -1,7 +1,9 @@
 import { applicationDefault, cert, getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 
 let cachedDb = null;
+let cachedAuth = null;
 
 function parseServiceAccountFromEnv() {
   const rawJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim();
@@ -32,9 +34,17 @@ function parseServiceAccountFromEnv() {
   return null;
 }
 
-export function getAdminFirestore() {
-  if (cachedDb) return cachedDb;
+export function isFirebaseAdminConfigured() {
+  return Boolean(
+    String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim() ||
+      (String(process.env.FIREBASE_PROJECT_ID || "").trim() &&
+        String(process.env.FIREBASE_CLIENT_EMAIL || "").trim() &&
+        String(process.env.FIREBASE_PRIVATE_KEY || "").trim()) ||
+      String(process.env.GOOGLE_APPLICATION_CREDENTIALS || "").trim()
+  );
+}
 
+function ensureAdminApp() {
   if (!getApps().length) {
     const serviceAccount = parseServiceAccountFromEnv();
     if (serviceAccount) {
@@ -51,9 +61,20 @@ export function getAdminFirestore() {
       );
     }
   }
+}
 
+export function getAdminFirestore() {
+  if (cachedDb) return cachedDb;
+  ensureAdminApp();
   cachedDb = getFirestore();
   return cachedDb;
+}
+
+export function getAdminAuth() {
+  if (cachedAuth) return cachedAuth;
+  ensureAdminApp();
+  cachedAuth = getAuth();
+  return cachedAuth;
 }
 
 export { FieldValue };
