@@ -1,5 +1,23 @@
-import { useState } from "react";
-import { signUp, login, logout, requestPasswordReset } from "../services/authService.js";
+import { useEffect, useMemo, useState } from "react";
+import {
+  signUp,
+  login,
+  logout,
+  requestPasswordReset,
+  resendVerificationEmail,
+  reloadCurrentUser,
+  requestSignupOtp,
+  verifySignupOtp,
+  discardUnverifiedUser,
+  requestEmailSignInLink,
+  checkIsEmailSignInLink,
+  getPendingEmailLinkAddress,
+  completeEmailLinkSignIn,
+} from "../services/authService.js";
+import {
+  evaluatePasswordStrength,
+  validateRegistrationEmail,
+} from "../utils/authValidation.js";
 import { getLandingUrl } from "../utils/domain.js";
 import { BrandLogo } from "./BrandLogo.jsx";
 
@@ -180,24 +198,216 @@ function LoggedIn({ user }) {
 }
 
 /* ─────────────────────────────────────────
+   VERIFY EMAIL STATE
+───────────────────────────────────────── */
+function VerifyEmail({ user, onVerified, showToast }) {
+  const [checking, setChecking] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return undefined;
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  const handleCheckVerified = async () => {
+    setChecking(true);
+    try {
+      const fresh = await reloadCurrentUser();
+      if (fresh?.emailVerified) {
+        showToast("Email verified — welcome to your sanctuary ✓");
+        onVerified?.(fresh);
+      } else {
+        showToast("Not verified yet. Open the link in your inbox (or spam folder) first.", "error");
+      }
+    } catch {
+      showToast("Could not refresh verification status. Please try again.", "error");
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (cooldown > 0 || resending) return;
+    setResending(true);
+    try {
+      await resendVerificationEmail();
+      setCooldown(45);
+      showToast("Verification email sent — check your inbox ✓");
+    } catch (err) {
+      if (err?.code === "auth/too-many-requests") {
+        showToast("Please wait a moment before requesting another link.", "error");
+        setCooldown(45);
+      } else {
+        showToast("Could not send verification email right now.", "error");
+      }
+    } finally {
+      setResending(false);
+    }
+  };
+
+  return (
+    <div className="qalb-auth-wrap">
+      <header className="qalb-auth-header">
+        <div className="qalb-auth-rule-row">
+          <div className="qalb-rule" />
+          <BrandLogo size={26} wordSize={21} innerFill="#f5f7f0" />
+          <div className="qalb-rule" />
+        </div>
+        <h1 className="qalb-auth-title">Verify your email</h1>
+        <p className="qalb-auth-subtitle">
+          One quick step to protect your sanctuary
+        </p>
+      </header>
+
+      <div className="qalb-auth-form" style={{ textAlign: "center" }}>
+        <div className="qalb-verify-icon" aria-hidden="true">
+          <IconEmail />
+        </div>
+        <p style={{ fontSize: 13.5, lineHeight: 1.65, color: "#263d30", marginBottom: 8 }}>
+          We sent a verification link to
+        </p>
+        <p style={{ fontSize: 14, fontWeight: 700, color: "#167754", marginBottom: 14, wordBreak: "break-word" }}>
+          {user.email}
+        </p>
+        <p style={{ fontSize: 12, lineHeight: 1.6, color: "#6c7f73", marginBottom: 20 }}>
+          Click the link in your inbox (check spam or promotions if you don’t see it), then tap below to continue.
+        </p>
+
+        <button
+          type="button"
+          className="qalb-auth-btn-primary"
+          onClick={handleCheckVerified}
+          disabled={checking}
+          style={{ marginBottom: 10 }}
+        >
+          {checking ? "Checking…" : "I’ve verified my email"}
+        </button>
+
+        <button
+          type="button"
+          className="qalb-auth-btn-secondary"
+          onClick={handleResend}
+          disabled={resending || cooldown > 0}
+        >
+          {resending
+            ? "Sending…"
+            : cooldown > 0
+              ? `Resend email in ${cooldown}s`
+              : "Resend verification email"}
+        </button>
+
+        <div className="qalb-auth-divider" style={{ marginTop: 18 }}>
+          <div className="qalb-rule" />
+          <span className="qalb-auth-divider-text">wrong email?</span>
+          <div className="qalb-rule" />
+        </div>
+
+        <p className="qalb-auth-switch">
+          <button
+            type="button"
+            className="qalb-auth-switch-link"
+            onClick={async () => {
+              await discardUnverifiedUser();
+            }}
+          >
+            Cancel &amp; use a different email
+          </button>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────
    MAIN AUTH
 ───────────────────────────────────────── */
-export default function Auth({ user, initialMode = "login" }) {
-  const [mode, setMode]             = useState(initialMode);   // "login" | "signup"
+export default function Auth({ user, initialMode = "login", onVerified }) {
+  const [mode, setMode]             = useState(initialMode);   // "login" | "signup" | "reset-password" | "email-link"
   const [email, setEmail]           = useState("");
   const [password, setPassword]     = useState("");
+  const [confirmPass, setConfirmPass] = useState("");
+  const [otpStep, setOtpStep]       = useState(false);
+  const [otpCode, setOtpCode]       = useState("");
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [emailLinkSentTo, setEmailLinkSentTo] = useState("");
+  const [emailLinkCooldown, setEmailLinkCooldown] = useState(0);
+  const [needsLinkEmailConfirm, setNeedsLinkEmailConfirm] = useState(false);
+  const [completingLink, setCompletingLink] = useState(false);
   const [showPass, setShowPass]     = useState(false);
   const [loading, setLoading]       = useState(false);
   const [toast, setToast]           = useState({ message: "", type: "success", visible: false });
 
+  useEffect(() => {
+    if (otpCooldown <= 0) return undefined;
+    const timer = setTimeout(() => setOtpCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [otpCooldown]);
+
+  useEffect(() => {
+    if (emailLinkCooldown <= 0) return undefined;
+    const timer = setTimeout(() => setEmailLinkCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [emailLinkCooldown]);
+
+  // Auto-complete Firebase passwordless Email Link sign-in when returning from inbox
+  useEffect(() => {
+    if (user || !checkIsEmailSignInLink()) return;
+    const savedEmail = getPendingEmailLinkAddress();
+    if (!savedEmail) {
+      setMode("email-link");
+      setNeedsLinkEmailConfirm(true);
+      return;
+    }
+    let cancelled = false;
+    setCompletingLink(true);
+    completeEmailLinkSignIn(savedEmail)
+      .then(() => {
+        if (!cancelled) {
+          setToast({ message: "Signed in via email link ✓", type: "success", visible: true });
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setMode("email-link");
+        setNeedsLinkEmailConfirm(false);
+        const msg =
+          err?.code === "auth/invalid-action-code" || err?.code === "auth/expired-action-code"
+            ? "That sign-in link has expired or was already used. Request a fresh link below."
+            : "Could not complete email link sign-in. Please request a fresh link.";
+        setToast({ message: msg, type: "error", visible: true });
+      })
+      .finally(() => {
+        if (!cancelled) setCompletingLink(false);
+      });
+    return () => { cancelled = true; };
+  }, [user]);
+
+  const emailValidation = useMemo(
+    () => ((mode === "signup" || mode === "email-link") && email.trim() ? validateRegistrationEmail(email) : null),
+    [mode, email]
+  );
+
+  const passwordStrength = useMemo(
+    () => (mode === "signup" ? evaluatePasswordStrength(password, email) : null),
+    [mode, password, email]
+  );
+
+  const passwordsMatch = mode !== "signup" || (confirmPass.length > 0 && password === confirmPass);
+
   const getErrorMessage = (error) => {
     switch (error?.code) {
+      case "auth/invalid-registration-email":
+      case "auth/weak-password-policy":
+      case "auth/invalid-otp":
+        return error.message;
       case "auth/invalid-email":
         return "Enter a valid email address.";
       case "auth/email-already-in-use":
         return "An account with this email already exists. Try signing in.";
       case "auth/weak-password":
-        return "Choose a stronger password (at least 6 characters).";
+        return "Choose a stronger password (8+ chars with upper, lower, number, and symbol).";
       case "auth/invalid-credential":
       case "auth/wrong-password":
       case "auth/user-not-found":
@@ -209,7 +419,12 @@ export default function Auth({ user, initialMode = "login" }) {
       case "auth/network-request-failed":
         return "Unable to connect. Check your internet connection and try again.";
       case "auth/operation-not-allowed":
-        return "Email and password sign-in is not enabled for this Firebase project.";
+        return mode === "email-link"
+          ? "Enable 'Email link (passwordless sign-in)' in Firebase Authentication → Sign-in method."
+          : "Email and password sign-in is not enabled for this Firebase project.";
+      case "auth/invalid-action-code":
+      case "auth/expired-action-code":
+        return "This sign-in link has expired or was already used. Please request a fresh one.";
       default:
         return "Something went wrong. Please try again.";
     }
@@ -222,20 +437,75 @@ export default function Auth({ user, initialMode = "login" }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!email || (mode !== "reset-password" && !password)) {
+    const needsPassword = mode === "login" || mode === "signup";
+    if (!email || (needsPassword && !password)) {
       showToast("Please fill in all fields", "error");
       return;
     }
+
+    if (mode === "email-link") {
+      setLoading(true);
+      try {
+        if (needsLinkEmailConfirm && checkIsEmailSignInLink()) {
+          await completeEmailLinkSignIn(email);
+          setNeedsLinkEmailConfirm(false);
+          showToast("Signed in via email link ✓");
+        } else {
+          const sentTo = await requestEmailSignInLink(email);
+          setEmailLinkSentTo(sentTo);
+          setEmailLinkCooldown(45);
+          showToast("Sign-in link sent — check your inbox ✓");
+        }
+      } catch (err) {
+        showToast(getErrorMessage(err), "error");
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    if (mode === "signup") {
+      const emailCheck = validateRegistrationEmail(email);
+      if (!emailCheck.valid) {
+        showToast(emailCheck.error, "error");
+        return;
+      }
+      const strength = evaluatePasswordStrength(password, emailCheck.normalizedEmail);
+      if (!strength.isStrong) {
+        showToast(strength.firstError, "error");
+        return;
+      }
+      if (password !== confirmPass) {
+        showToast("Passwords do not match.", "error");
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       if (mode === "reset-password") {
-        await requestPasswordReset(email);
+        await requestPasswordReset(email.trim());
         showToast("If an account exists for this email, a reset link will be sent shortly.");
       } else if (mode === "signup") {
-        await signUp(email, password);
-        showToast("Welcome — your account is ready ✓");
+        if (otpStep) {
+          await verifySignupOtp(email, otpCode);
+          await signUp(email, password, { preVerifiedViaOtp: true });
+          setOtpStep(false);
+          setOtpCode("");
+          showToast("Email verified & account created ✓");
+        } else {
+          const otpInit = await requestSignupOtp(email);
+          if (otpInit.otpRequired) {
+            setOtpStep(true);
+            setOtpCooldown(45);
+            showToast("6-digit verification code sent to your inbox ✓");
+          } else {
+            await signUp(email, password);
+            showToast("Account created — please verify your email ✓");
+          }
+        }
       } else {
-        await login(email, password);
+        await login(email.trim(), password);
         showToast("Welcome back ✓");
       }
     } catch (err) {
@@ -251,8 +521,58 @@ export default function Auth({ user, initialMode = "login" }) {
   const changeMode = (nextMode) => {
     setMode(nextMode);
     setPassword("");
+    setConfirmPass("");
+    setOtpStep(false);
+    setOtpCode("");
+    setEmailLinkSentTo("");
+    setNeedsLinkEmailConfirm(false);
     setToast((current) => ({ ...current, visible: false }));
   };
+
+  const handleResendEmailLink = async () => {
+    if (emailLinkCooldown > 0 || loading || !emailLinkSentTo) return;
+    setLoading(true);
+    try {
+      await requestEmailSignInLink(emailLinkSentTo);
+      setEmailLinkCooldown(45);
+      showToast("Fresh sign-in link sent — check your inbox ✓");
+    } catch (err) {
+      showToast(getErrorMessage(err), "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (otpCooldown > 0 || loading) return;
+    setLoading(true);
+    try {
+      await requestSignupOtp(email);
+      setOtpCooldown(45);
+      showToast("New 6-digit code sent — check your inbox ✓");
+    } catch (err) {
+      showToast(getErrorMessage(err), "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (user && !user.emailVerified) {
+    return (
+      <>
+        <style>{STYLES}</style>
+        <div className="qalb-auth-root">
+          <div className="qalb-bg-pattern" />
+          <div className="qalb-glow" />
+          <a className="qalb-auth-home" href={getLandingUrl()}>
+            <span aria-hidden="true">←</span> Home
+          </a>
+          <Toast message={toast.message} type={toast.type} visible={toast.visible} />
+          <VerifyEmail user={user} onVerified={onVerified} showToast={showToast} />
+        </div>
+      </>
+    );
+  }
 
   if (user) return (
     <>
@@ -289,21 +609,35 @@ export default function Auth({ user, initialMode = "login" }) {
             </div>
 
             <h1 className="qalb-auth-title">
-              {mode === "login"
-                ? "Welcome back"
-                : mode === "signup" ? "Begin your journey" : "Reset your password"}
+              {completingLink
+                ? "Signing you in"
+                : mode === "login"
+                  ? "Welcome back"
+                  : mode === "signup"
+                    ? "Begin your journey"
+                    : mode === "email-link"
+                      ? needsLinkEmailConfirm
+                        ? "Confirm your email"
+                        : "Sign in with a link"
+                      : "Reset your password"}
             </h1>
             <p className="qalb-auth-subtitle">
-              {mode === "login"
-                ? "Your sanctuary awaits"
-                : mode === "signup"
-                  ? "A space for your heart to breathe"
-                  : "We’ll email you a secure link to choose a new password"}
+              {completingLink
+                ? "Verifying your email link…"
+                : mode === "login"
+                  ? "Your sanctuary awaits"
+                  : mode === "signup"
+                    ? "A space for your heart to breathe"
+                    : mode === "email-link"
+                      ? needsLinkEmailConfirm
+                        ? "Enter the email you used to request this sign-in link"
+                        : "No password needed — we’ll email you a one-click sign-in link"
+                      : "We’ll email you a secure link to choose a new password"}
             </p>
           </header>
 
           {/* ── TAB TOGGLE ── */}
-          {mode !== "reset-password" && <div className="qalb-auth-tabs">
+          {(mode === "login" || mode === "signup") && !completingLink && <div className="qalb-auth-tabs">
             <button
               type="button"
               className={`qalb-tab${mode === "login" ? " active" : ""}`}
@@ -322,16 +656,132 @@ export default function Auth({ user, initialMode = "login" }) {
 
           {/* ── FORM ── */}
           <form className="qalb-auth-form" onSubmit={handleSubmit}>
+            {completingLink ? (
+              <div style={{ textAlign: "center", padding: "18px 0" }}>
+                <div className="qalb-verify-icon" aria-hidden="true">
+                  <IconEmail />
+                </div>
+                <p style={{ fontSize: 13.5, fontWeight: 600, color: "#167754" }}>
+                  Completing your sign-in…
+                </p>
+              </div>
+            ) : mode === "email-link" && emailLinkSentTo ? (
+              <div style={{ textAlign: "center" }}>
+                <div className="qalb-verify-icon" aria-hidden="true">
+                  <IconEmail />
+                </div>
+                <p style={{ fontSize: 13.5, lineHeight: 1.6, color: "#263d30", marginBottom: 6 }}>
+                  We sent a one-click sign-in link to
+                </p>
+                <p style={{ fontSize: 14, fontWeight: 700, color: "#167754", marginBottom: 14, wordBreak: "break-word" }}>
+                  {emailLinkSentTo}
+                </p>
+                <p style={{ fontSize: 12, lineHeight: 1.6, color: "#6c7f73", marginBottom: 18 }}>
+                  Open the email on this device (check spam or promotions if needed) and tap the link to enter your sanctuary.
+                </p>
+                <button
+                  type="button"
+                  className="qalb-auth-btn-secondary"
+                  onClick={handleResendEmailLink}
+                  disabled={loading || emailLinkCooldown > 0}
+                >
+                  {emailLinkCooldown > 0
+                    ? `Resend link in ${emailLinkCooldown}s`
+                    : "Resend sign-in link"}
+                </button>
+                <p className="qalb-auth-switch" style={{ marginTop: 14 }}>
+                  <button
+                    type="button"
+                    className="qalb-auth-switch-link"
+                    onClick={() => setEmailLinkSentTo("")}
+                  >
+                    Use a different email
+                  </button>
+                  {" · "}
+                  <button
+                    type="button"
+                    className="qalb-auth-switch-link"
+                    onClick={() => changeMode("login")}
+                  >
+                    Back to password sign-in
+                  </button>
+                </p>
+              </div>
+            ) : mode === "signup" && otpStep ? (
+              <div style={{ textAlign: "center" }}>
+                <div className="qalb-verify-icon" aria-hidden="true">
+                  <IconEmail />
+                </div>
+                <p style={{ fontSize: 13.5, color: "#263d30", marginBottom: 4 }}>
+                  Enter the 6-digit code sent to
+                </p>
+                <p style={{ fontSize: 13.5, fontWeight: 700, color: "#167754", marginBottom: 16, wordBreak: "break-word" }}>
+                  {email.trim().toLowerCase()}
+                </p>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  placeholder="000000"
+                  aria-label="6-digit verification code"
+                  className="qalb-auth-input qalb-otp-input"
+                />
+                <button
+                  type="submit"
+                  className="qalb-auth-btn-primary"
+                  disabled={loading || otpCode.length !== 6}
+                  style={{ marginTop: 14, marginBottom: 10 }}
+                >
+                  {loading ? "Verifying…" : "Verify & Create Account"}
+                </button>
+                <button
+                  type="button"
+                  className="qalb-auth-btn-secondary"
+                  onClick={handleResendOtp}
+                  disabled={loading || otpCooldown > 0}
+                >
+                  {otpCooldown > 0 ? `Resend code in ${otpCooldown}s` : "Resend code"}
+                </button>
+                <p className="qalb-auth-switch" style={{ marginTop: 14 }}>
+                  <button
+                    type="button"
+                    className="qalb-auth-switch-link"
+                    onClick={() => { setOtpStep(false); setOtpCode(""); }}
+                  >
+                    ← Change email address
+                  </button>
+                </p>
+              </div>
+            ) : (
+            <>
             <Field
               icon={<IconEmail />}
               label="Email"
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder="you@domain.com"
               autoComplete="email"
             />
-            {mode !== "reset-password" && <Field
+            {(mode === "signup" || mode === "email-link") && emailValidation && !emailValidation.valid && (
+              <div className="qalb-field-hint error">
+                <span>{emailValidation.error}</span>
+                {emailValidation.suggestion && (
+                  <button
+                    type="button"
+                    className="qalb-hint-fix"
+                    onClick={() => setEmail(emailValidation.suggestion)}
+                  >
+                    Use this
+                  </button>
+                )}
+              </div>
+            )}
+
+            {(mode === "login" || mode === "signup") && <Field
               icon={<IconLock />}
               label="Password"
               type={showPass ? "text" : "password"}
@@ -351,6 +801,59 @@ export default function Auth({ user, initialMode = "login" }) {
               }
             />}
 
+            {mode === "signup" && passwordStrength && (
+              <div className="qalb-pwd-box">
+                <div className="qalb-pwd-bar-row">
+                  <div className="qalb-pwd-bars" aria-hidden="true">
+                    {[1, 2, 3, 4].map((lvl) => (
+                      <span
+                        key={lvl}
+                        className="qalb-pwd-seg"
+                        style={{
+                          background: passwordStrength.score >= lvl ? passwordStrength.color : "#e4ebe1",
+                        }}
+                      />
+                    ))}
+                  </div>
+                  {passwordStrength.label && (
+                    <span className="qalb-pwd-label" style={{ color: passwordStrength.color }}>
+                      {passwordStrength.label}
+                    </span>
+                  )}
+                </div>
+                <div className="qalb-pwd-checks">
+                  {passwordStrength.checks.map((c) => (
+                    <span key={c.id} className={`qalb-pwd-check${c.passed ? " ok" : ""}`}>
+                      <span aria-hidden="true">{c.passed ? "✓" : "○"}</span>
+                      <span>{c.label}</span>
+                    </span>
+                  ))}
+                </div>
+                {password.length > 0 && !passwordStrength.notCommonOrEmail && (
+                  <p className="qalb-field-hint error" style={{ marginTop: 6, marginBottom: 0 }}>
+                    {passwordStrength.firstError}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {mode === "signup" && (
+              <>
+                <Field
+                  icon={<IconLock />}
+                  label="Confirm Password"
+                  type={showPass ? "text" : "password"}
+                  value={confirmPass}
+                  onChange={e => setConfirmPass(e.target.value)}
+                  placeholder="Re-enter your password"
+                  autoComplete="new-password"
+                />
+                {confirmPass.length > 0 && !passwordsMatch && (
+                  <p className="qalb-field-hint error">Passwords do not match.</p>
+                )}
+              </>
+            )}
+
             {mode === "login" && (
               <button
                 type="button"
@@ -365,18 +868,35 @@ export default function Auth({ user, initialMode = "login" }) {
             <button
               type="submit"
               className="qalb-auth-btn-primary"
-              disabled={loading}
+              disabled={
+                loading ||
+                (mode === "signup" &&
+                  (!emailValidation?.valid || !passwordStrength?.isStrong || !passwordsMatch)) ||
+                (mode === "email-link" && !needsLinkEmailConfirm && !emailValidation?.valid)
+              }
             >
               {loading
-                ? "Please wait…"
+                ? mode === "signup"
+                  ? "Verifying & creating…"
+                  : mode === "email-link"
+                    ? needsLinkEmailConfirm
+                      ? "Signing in…"
+                      : "Sending link…"
+                    : "Please wait…"
                 : mode === "login"
                   ? "Sign in"
-                  : mode === "signup" ? "Create account" : "Send reset link"}
+                  : mode === "signup"
+                    ? "Create account"
+                    : mode === "email-link"
+                      ? needsLinkEmailConfirm
+                        ? "Complete sign-in"
+                        : "Send sign-in link"
+                      : "Send reset link"}
             </button>
 
-            {mode === "reset-password" ? (
+            {mode === "reset-password" || mode === "email-link" ? (
               <p className="qalb-auth-switch">
-                Remembered it?{" "}
+                {mode === "email-link" ? "Prefer a password?" : "Remembered it?"}{" "}
                 <button
                   type="button"
                   className="qalb-auth-switch-link"
@@ -394,6 +914,15 @@ export default function Auth({ user, initialMode = "login" }) {
                   <div className="qalb-rule" />
                 </div>
 
+                <button
+                  type="button"
+                  className="qalb-auth-btn-secondary"
+                  onClick={() => changeMode("email-link")}
+                  style={{ marginBottom: 16 }}
+                >
+                  ✦ Sign in with email link (no password)
+                </button>
+
                 {/* Mode switch */}
                 <p className="qalb-auth-switch">
                   {mode === "login" ? "New here?" : "Already have an account?"}
@@ -407,6 +936,8 @@ export default function Auth({ user, initialMode = "login" }) {
                   </button>
                 </p>
               </>
+            )}
+            </>
             )}
           </form>
 
@@ -612,6 +1143,86 @@ const STYLES = `
 }
 .qalb-auth-btn-primary:active:not(:disabled) { transform: translateY(0); }
 .qalb-auth-btn-primary:disabled { opacity: 0.6; cursor: default; }
+
+.qalb-auth-btn-secondary {
+  width: 100%; height: 44px;
+  border-radius: 12px;
+  border: 1px solid #d5e2d5;
+  background: #f6faf5;
+  color: #167754;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: all 0.2s;
+}
+.qalb-auth-btn-secondary:hover:not(:disabled) {
+  background: #eaf4ec;
+  border-color: #167754;
+}
+.qalb-auth-btn-secondary:disabled { opacity: 0.55; cursor: default; }
+
+.qalb-verify-icon {
+  width: 48px; height: 48px;
+  margin: 0 auto 14px;
+  border-radius: 14px;
+  background: #eef6f0;
+  border: 1px solid #cde0ce;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.qalb-field-hint {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: -10px 2px 14px;
+  font-size: 11px; line-height: 1.4;
+}
+.qalb-field-hint.error { color: #b03a2e; font-weight: 500; }
+.qalb-hint-fix {
+  border: 1px solid #cde0ce;
+  background: #eef6f0;
+  color: #167754;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.qalb-pwd-box {
+  margin: -6px 0 16px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fbf7;
+  border: 1px solid #e2eae0;
+}
+.qalb-pwd-bar-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 8px;
+}
+.qalb-pwd-bars {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; flex: 1;
+}
+.qalb-pwd-seg {
+  height: 4px; border-radius: 999px; transition: background 0.2s ease;
+}
+.qalb-pwd-label {
+  font-size: 10.5px; font-weight: 700; white-space: nowrap;
+}
+.qalb-pwd-checks {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px;
+}
+.qalb-pwd-check {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 10.5px; color: #74857a;
+}
+.qalb-pwd-check.ok { color: #167754; font-weight: 600; }
+
+.qalb-otp-input {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.34em;
+  padding: 0 14px;
+}
 
 /* Divider */
 .qalb-auth-divider {

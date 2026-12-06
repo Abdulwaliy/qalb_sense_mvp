@@ -22,13 +22,21 @@ function RouteFallback() {
   );
 }
 
-function AppRoutes({ user }) {
+function AppRoutes({ user, onVerified }) {
   if (!user) {
     return (
       <Routes>
         <Route path="/login" element={<Auth user={user} initialMode="login" />} />
         <Route path="/signup" element={<Auth user={user} initialMode="signup" />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+
+  if (!user.emailVerified) {
+    return (
+      <Routes>
+        <Route path="*" element={<Auth user={user} onVerified={onVerified} />} />
       </Routes>
     );
   }
@@ -54,6 +62,7 @@ function AppRoutes({ user }) {
 
 function App() {
   const [user, setUser] = useState(null);
+  const [, setVerifyTick] = useState(0);
   const [loading, setLoading] = useState(true);
   const [splashDone, setSplashDone] = useState(false);
   const isApp = isAppHost();
@@ -166,11 +175,13 @@ function App() {
   // ─────────────────────────────────────────────────────────────
   // 1. LOCAL DEV / REPO PATH FALLBACK (e.g. /app or /qalb_sense_mvp/app)
   // ─────────────────────────────────────────────────────────────
+  const handleUserVerified = () => setVerifyTick((t) => t + 1);
+
   if (window.location.pathname.startsWith(appPath) || window.location.pathname.startsWith("/app")) {
     return (
       <Router basename={appPath}>
         <Suspense fallback={<RouteFallback />}>
-          <AppRoutes user={user} />
+          <AppRoutes user={user} onVerified={handleUserVerified} />
         </Suspense>
       </Router>
     );
@@ -183,7 +194,7 @@ function App() {
     return (
       <Router basename="/">
         <Suspense fallback={<RouteFallback />}>
-          <AppRoutes user={user} />
+          <AppRoutes user={user} onVerified={handleUserVerified} />
         </Suspense>
       </Router>
     );
@@ -201,8 +212,8 @@ function App() {
           <Route path="/blog" element={<BlogPage user={user} />} />
           <Route path="/blog/:slug" element={<BlogPage user={user} />} />
           <Route path="/admin/blog" element={<BlogAdmin user={user} />} />
-          <Route path="/login" element={<Auth user={user} initialMode="login" />} />
-          <Route path="/signup" element={<Auth user={user} initialMode="signup" />} />
+          <Route path="/login" element={<Auth user={user} initialMode="login" onVerified={handleUserVerified} />} />
+          <Route path="/signup" element={<Auth user={user} initialMode="signup" onVerified={handleUserVerified} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

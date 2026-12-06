@@ -1,6 +1,8 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import crypto from "crypto";
+import dns from "dns/promises";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -363,6 +365,267 @@ app.get("/health", (req, res) => {
     hadithDbConfigured: isHadithDbConfigured(),
     hadithCount: getHadithCount(),
   });
+});
+
+/* ---------------- Auth Email Domain Validation Route ---------------- */
+const SERVER_DISPOSABLE_DOMAINS = new Set([
+  "mailinator.com", "guerrillamail.com", "guerrillamail.net", "guerrillamail.org",
+  "guerrillamailblock.com", "sharklasers.com", "grr.la", "pokemail.net", "spam4.me",
+  "10minutemail.com", "10minutemail.net", "10minmail.com", "temp-mail.org", "temp-mail.io",
+  "tempmail.com", "tempmailo.com", "tmpmail.org", "tmpmail.net", "tempail.com",
+  "mytemp.email", "yopmail.com", "yopmail.fr", "yopmail.net", "cool.fr.nf", "jetable.org",
+  "trashmail.com", "trashmail.me", "trashmail.net", "throwawaymail.com", "getnada.com",
+  "nada.email", "fakeinbox.com", "dispostable.com", "maildrop.cc", "burnermail.io",
+  "mohmal.com", "emailondeck.com", "mintemail.com", "mailnesia.com", "dropmail.me",
+  "harakirimail.com", "spamgourmet.com", "mailcatch.com", "inboxbear.com", "getairmail.com",
+  "crazymailing.com", "moakt.com", "tmail.ws", "fakemail.net",
+  "example.com", "example.org", "example.net", "test.com", "fake.com", "invalid.com",
+  "localhost.com", "asdf.com", "qwerty.com",
+]);
+
+const emailDomainDnsCache = new Map();
+
+async function domainAcceptsMail(domain) {
+  const cached = emailDomainDnsCache.get(domain);
+  if (cached && Date.now() - cached.at < 30 * 60 * 1000) {
+    return cached.result;
+  }
+
+  const withTimeout = (promise, ms = 4000) =>
+    Promise.race([
+      promise,
+      new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error("DNS timeout"), { code: "ETIMEOUT" })), ms)),
+    ]);
+
+  let result = { accepts: true, transient: false };
+  try {
+    const mx = await withTimeout(dns.resolveMx(domain));
+    const validMx = Array.isArray(mx) && mx.some((r) => r.exchange && r.exchange !== ".");
+    result = { accepts: validMx, transient: false };
+  } catch (err) {
+    if (err?.code === "ENOTFOUND" || err?.code === "ENODATA" || err?.code === "ENOTIMP") {
+      try {
+        const addrs = await withTimeout(dns.resolve4(domain));
+        result = { accepts: Array.isArray(addrs) && addrs.length > 0, transient: false };
+      } catch (err4) {
+        if (err4?.code === "ENOTFOUND" || err4?.code === "ENODATA") {
+          result = { accepts: false, transient: false };
+        } else {
+          result = { accepts: true, transient: true };
+        }
+      }
+    } else {
+      result = { accepts: true, transient: true };
+    }
+  }
+
+  if (!result.transient) {
+    emailDomainDnsCache.set(domain, { result, at: Date.now() });
+  }
+  return result;
+}
+
+const authRateBuckets = new Map();
+
+function checkAuthRateLimit(ip, bucket, maxReq, windowMs) {
+  const key = `${bucket}:${ip || "unknown"}`;
+  const now = Date.now();
+  const entry = authRateBuckets.get(key);
+  if (!entry || now > entry.resetAt) {
+    authRateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  if (entry.count >= maxReq) {
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+  }
+  entry.count += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function getClientIp(req) {
+  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return fwd || req.ip || req.socket?.remoteAddress || "unknown";
+}
+
+async function runFullEmailValidation(rawEmail) {
+  const email = String(rawEmail || "").trim().toLowerCase();
+  const rx = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+  if (!email || email.length > 254 || email.includes("..") || !rx.test(email)) {
+    return { valid: false, email, reason: "Enter a valid email address." };
+  }
+  const domain = email.split("@")[1];
+  if (SERVER_DISPOSABLE_DOMAINS.has(domain)) {
+    return {
+      valid: false,
+      email,
+      reason: "Temporary or disposable email addresses are not allowed. Please use a real email.",
+    };
+  }
+  const dnsCheck = await domainAcceptsMail(domain);
+  if (!dnsCheck.accepts) {
+    return {
+      valid: false,
+      email,
+      reason: "This email domain cannot receive emails. Please use a real email address.",
+    };
+  }
+  return { valid: true, email };
+}
+
+app.post("/api/auth/validate-email", async (req, res) => {
+  try {
+    const rl = checkAuthRateLimit(getClientIp(req), "validate-email", 20, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return res.status(429).json({
+        valid: false,
+        reason: `Too many requests. Please wait ${rl.retryAfterSec}s and try again.`,
+      });
+    }
+    const result = await runFullEmailValidation(req.body?.email);
+    return res.json(result.valid ? { valid: true } : { valid: false, reason: result.reason });
+  } catch {
+    return res.json({ valid: true });
+  }
+});
+
+/* ---------------- Pre-Signup 6-Digit Email OTP (Resend / Brevo) ---------------- */
+const signupOtpStore = new Map();
+
+function hashOtp(email, code) {
+  return crypto.createHash("sha256").update(`${email}:${code}`).digest("hex");
+}
+
+function isOtpEmailConfigured() {
+  return Boolean(process.env.RESEND_API_KEY || process.env.BREVO_API_KEY);
+}
+
+async function deliverOtpEmail(toEmail, code) {
+  const fromEmail = process.env.OTP_FROM_EMAIL || "QalbSense <onboarding@resend.dev>";
+  const subject = `${code} is your QalbSense verification code`;
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 440px; margin: 0 auto; padding: 24px; background: #f5f7f0; color: #182c23; border-radius: 16px;">
+      <p style="font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #167754; margin: 0 0 8px;">QalbSense Sanctuary</p>
+      <h2 style="margin: 0 0 10px; font-size: 20px; color: #071b12;">Verify your email address</h2>
+      <p style="margin: 0 0 18px; font-size: 14px; line-height: 1.6; color: #44594d;">Enter this 6-digit code in QalbSense to finish creating your account. It expires in 10 minutes.</p>
+      <div style="padding: 16px; border-radius: 12px; background: #ffffff; border: 1px solid #d7e3d6; text-align: center; font-size: 30px; font-weight: 800; letter-spacing: 0.28em; color: #167754;">${code}</div>
+      <p style="margin: 16px 0 0; font-size: 12px; color: #718276;">If you didn’t request this code, you can safely ignore this email.</p>
+    </div>`;
+
+  if (process.env.RESEND_API_KEY) {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ from: fromEmail, to: [toEmail], subject, html }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Resend error (${res.status}): ${errText.slice(0, 180)}`);
+    }
+    return "resend";
+  }
+
+  if (process.env.BREVO_API_KEY) {
+    const senderMatch = fromEmail.match(/^(.*?)\s*<([^>]+)>$/);
+    const sender = senderMatch
+      ? { name: senderMatch[1].trim() || "QalbSense", email: senderMatch[2].trim() }
+      : { name: "QalbSense", email: fromEmail };
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": process.env.BREVO_API_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ sender, to: [{ email: toEmail }], subject, htmlContent: html }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Brevo error (${res.status}): ${errText.slice(0, 180)}`);
+    }
+    return "brevo";
+  }
+
+  return null;
+}
+
+app.post("/api/auth/send-otp", async (req, res) => {
+  try {
+    const rl = checkAuthRateLimit(getClientIp(req), "send-otp", 6, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return res.status(429).json({
+        error: `Too many verification requests. Please wait ${rl.retryAfterSec}s.`,
+      });
+    }
+
+    const check = await runFullEmailValidation(req.body?.email);
+    if (!check.valid) {
+      return res.status(400).json({ error: check.reason });
+    }
+
+    if (!isOtpEmailConfigured()) {
+      return res.json({ otpRequired: false, mode: "firebase_link" });
+    }
+
+    const existing = signupOtpStore.get(check.email);
+    if (existing && Date.now() - existing.sentAt < 45 * 1000) {
+      const wait = Math.ceil((45 * 1000 - (Date.now() - existing.sentAt)) / 1000);
+      return res.status(429).json({ error: `Please wait ${wait}s before requesting another code.` });
+    }
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    await deliverOtpEmail(check.email, code);
+
+    signupOtpStore.set(check.email, {
+      hash: hashOtp(check.email, code),
+      sentAt: Date.now(),
+      expiresAt: Date.now() + 10 * 60 * 1000,
+      attempts: 0,
+    });
+
+    return res.json({ otpRequired: true, expiresInSeconds: 600 });
+  } catch (err) {
+    console.error("❌ /api/auth/send-otp error:", err.message);
+    return res.status(502).json({ error: "Could not send verification code right now. Please try again." });
+  }
+});
+
+app.post("/api/auth/verify-otp", (req, res) => {
+  const rl = checkAuthRateLimit(getClientIp(req), "verify-otp", 10, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return res.status(429).json({
+      verified: false,
+      error: `Too many attempts. Please wait ${rl.retryAfterSec}s.`,
+    });
+  }
+
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const code = String(req.body?.code || "").replace(/\s+/g, "");
+  const record = signupOtpStore.get(email);
+
+  if (!record || Date.now() > record.expiresAt) {
+    signupOtpStore.delete(email);
+    return res.status(400).json({ verified: false, error: "Code expired or not found. Request a new code." });
+  }
+  if (record.attempts >= 5) {
+    signupOtpStore.delete(email);
+    return res.status(429).json({ verified: false, error: "Too many wrong codes. Please request a new one." });
+  }
+
+  record.attempts += 1;
+  const match = crypto.timingSafeEqual(
+    Buffer.from(hashOtp(email, code)),
+    Buffer.from(record.hash)
+  );
+  if (!match) {
+    return res.status(400).json({ verified: false, error: "Incorrect code. Please check your inbox and try again." });
+  }
+
+  signupOtpStore.delete(email);
+  return res.json({ verified: true });
 });
 
 /* ---------------- Ayah of the Day Route ---------------- */
