@@ -29,7 +29,7 @@ function createEmptyPost() {
     slug: "",
     title: "",
     arabicTitle: "",
-    category: "Foundations",
+    category: "Purifying the Nafs",
     readTime: "4 min read",
     date: "",
     author: "QalbSense Research",

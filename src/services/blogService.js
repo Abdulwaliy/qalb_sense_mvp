@@ -13,6 +13,21 @@ import { BLOG_POSTS } from "../data/blogPosts.js";
 
 const BLOG_COLLECTION = "blogPosts";
 
+const LEGACY_CATEGORY_MAP = {
+  Foundations: "Purifying the Nafs",
+  "Heart Psychology": "Healing the Heart",
+  "Islamic Heritage": "Classical Wisdom",
+  "Daily Practice": "Purifying the Nafs",
+  "Presence & Worship": "Knowing Allah & Worship",
+  "Knowing Allah": "Knowing Allah & Worship",
+  "Prophetic Character & Relationships": "Character & Relationships",
+  "Purifying the Nafs (Tazkiyah)": "Purifying the Nafs",
+};
+
+export function normalizeBlogCategory(cat) {
+  return LEGACY_CATEGORY_MAP[cat] || cat || "Purifying the Nafs";
+}
+
 function toSortableMillis(ts) {
   if (!ts) return 0;
   if (typeof ts.toMillis === "function") return ts.toMillis();
@@ -45,7 +60,10 @@ export async function getPublishedBlogs() {
     }
 
     const remotePosts = snapshot.docs
-      .map((d) => ({ slug: d.id, ...d.data() }))
+      .map((d) => {
+        const data = d.data();
+        return { slug: d.id, ...data, category: normalizeBlogCategory(data.category) };
+      })
       .sort((a, b) => toSortableMillis(b.updatedAt || b.createdAt) - toSortableMillis(a.updatedAt || a.createdAt));
 
     const remoteSlugs = new Set(remotePosts.map((p) => p.slug));
@@ -63,7 +81,10 @@ export async function getPublishedBlogs() {
 export async function getAllBlogsAdmin() {
   const snapshot = await getDocs(collection(db, BLOG_COLLECTION));
   return snapshot.docs
-    .map((d) => ({ slug: d.id, ...d.data() }))
+    .map((d) => {
+      const data = d.data();
+      return { slug: d.id, ...data, category: normalizeBlogCategory(data.category) };
+    })
     .sort((a, b) => toSortableMillis(b.updatedAt || b.createdAt) - toSortableMillis(a.updatedAt || a.createdAt));
 }
 
@@ -81,7 +102,7 @@ export async function saveBlogPost(post) {
     slug: cleanSlug,
     title: String(post.title || "").trim(),
     arabicTitle: String(post.arabicTitle || "").trim(),
-    category: post.category || "Foundations",
+    category: normalizeBlogCategory(post.category),
     readTime: String(post.readTime || "4 min read").trim(),
     date: String(post.date || "").trim(),
     author: String(post.author || "QalbSense Research").trim(),
