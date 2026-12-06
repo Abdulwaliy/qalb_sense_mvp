@@ -12,7 +12,8 @@ export async function addJournal(userId, content, reflection = "") {
       userId,
       content: encContent,
       reflection: encReflection,
-      encrypted: isEncryptedValue(encContent),
+      encrypted: true,
+      encryptionVersion: 1,
       timestamp: new Date(),
     });
     return docRef.id;
@@ -44,6 +45,7 @@ export async function getUserJournals(userId) {
           content,
           reflection,
           hasEncryptedPayload: isLocked,
+          isLegacyPlaintext: !isLocked && Boolean(rawContent),
         };
       })
     );

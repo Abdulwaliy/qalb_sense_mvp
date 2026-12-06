@@ -1,9 +1,38 @@
 // server/ragService.js
 // Standard Semantic Vector RAG using Gemini embeddings (gemini-embedding-001),
-// article chunking, in-memory vector caching, and cosine similarity with keyword fallback.
+// article chunking, bounded SHA-256-keyed TTL vector caching, and cosine similarity with keyword fallback.
+
+import crypto from "crypto";
 
 const EMBED_MODEL = "gemini-embedding-001";
-const embeddingCache = new Map();
+const MAX_CACHE_ENTRIES = 250;
+const CORPUS_CACHE_TTL_MS = 60 * 60 * 1000; // 60 minutes for static blog/corpus chunks
+const embeddingCache = new Map(); // sha256(text) -> { vec, expiresAt }
+
+function hashCacheKey(text) {
+  return crypto.createHash("sha256").update(text).digest("hex");
+}
+
+function getCachedEmbedding(hashKey) {
+  const entry = embeddingCache.get(hashKey);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    embeddingCache.delete(hashKey);
+    return null;
+  }
+  // Refresh LRU order
+  embeddingCache.delete(hashKey);
+  embeddingCache.set(hashKey, entry);
+  return entry.vec;
+}
+
+function setCachedEmbedding(hashKey, vec, ttlMs = CORPUS_CACHE_TTL_MS) {
+  if (embeddingCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = embeddingCache.keys().next().value;
+    if (oldestKey !== undefined) embeddingCache.delete(oldestKey);
+  }
+  embeddingCache.set(hashKey, { vec, expiresAt: Date.now() + ttlMs });
+}
 
 function cosineSimilarity(a = [], b = []) {
   if (!a.length || a.length !== b.length) return 0;
@@ -20,10 +49,14 @@ function cosineSimilarity(a = [], b = []) {
 }
 
 async function embedText(text, useCache = true) {
-  const key = String(text || "").trim();
-  if (!key) return null;
-  if (useCache && embeddingCache.has(key)) {
-    return embeddingCache.get(key);
+  const normalized = String(text || "").trim();
+  if (!normalized) return null;
+
+  // Never store raw user text as a cache key; hash with SHA-256 and only cache when explicitly enabled.
+  const cacheKey = useCache ? hashCacheKey(normalized) : null;
+  if (cacheKey) {
+    const cached = getCachedEmbedding(cacheKey);
+    if (cached) return cached;
   }
   if (!process.env.GEMINI_API_KEY) return null;
 
@@ -32,7 +65,7 @@ async function embedText(text, useCache = true) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      content: { parts: [{ text: key.slice(0, 2000) }] },
+      content: { parts: [{ text: normalized.slice(0, 2000) }] },
     }),
     signal: AbortSignal.timeout(10000),
   });
@@ -45,8 +78,8 @@ async function embedText(text, useCache = true) {
   const vec = data?.embedding?.values;
   if (!Array.isArray(vec) || !vec.length) return null;
 
-  if (useCache) {
-    embeddingCache.set(key, vec);
+  if (cacheKey) {
+    setCachedEmbedding(cacheKey, vec, CORPUS_CACHE_TTL_MS);
   }
   return vec;
 }

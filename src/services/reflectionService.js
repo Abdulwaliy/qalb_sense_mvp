@@ -25,7 +25,8 @@ export const saveReflection = async (userId, data) => {
       userId,
       text: encText,
       journalContent: encJournal,
-      encrypted: isEncryptedValue(encText),
+      encrypted: true,
+      encryptionVersion: 1,
       mood: encMood,
       verifiedAyah: data.verifiedAyah || null,
       verifiedSunnah: data.verifiedSunnah || null,
@@ -82,6 +83,7 @@ export const getUserReflections = async (userId) => {
           journalContent,
           mood,
           hasEncryptedPayload,
+          isLegacyPlaintext: !hasEncryptedPayload && Boolean(rawText),
         };
       })
     );

@@ -1,15 +1,28 @@
 // src/utils/crypto.js
-// Zero-cost client-side AES-GCM 256-bit encryption using the browser's Web Crypto API.
-// Encrypted payloads are prefixed with "enc:v1:" so legacy plaintext entries remain readable.
+// Client-side AES-GCM 256-bit encryption using the browser's Web Crypto API.
+//
+// Vault v2 Architecture (Independent from Firebase Auth password):
+// - Generates a random 256-bit Master Data Encryption Key (DEK).
+// - Wraps the Master Key twice:
+//     1) With a KEK derived from the user's dedicated Sanctuary Passphrase (PBKDF2-SHA256, 210k iterations)
+//     2) With a KEK derived from a one-time Recovery Key (PBKDF2-SHA256, 210k iterations)
+// - Stores only the wrapped keys, random salts, and encrypted verifier in Firestore /users/{uid}.
+// - Password resets on Firebase Auth never affect vault decryption; Recovery Key lets users
+//   set a new Sanctuary Passphrase without losing access to any existing encrypted entries.
+// - Backward-compatible with legacy v1 vaults (PBKDF2 with qalbsense-salt:<uid>, 100k iterations).
 
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../services/firebase.js";
 
 const ENC_PREFIX = "enc:v1:";
 const CHECK_PLAINTEXT = "qalbsense-vault-verified-v1";
+const VAULT_V2_ITERATIONS = 210000;
+const LEGACY_V1_ITERATIONS = 100000;
+const RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // Crockford-like (no 0/O/1/I/L)
 
 const vaultSessionKey = (uid) => `qalbsense_vault_key_${uid}`;
 const vaultCheckKey = (uid) => `qalbsense_vault_check_${uid}`;
+const vaultMetaKey = (uid) => `qalbsense_vault_meta_${uid}`;
 
 function toBase64(bytes) {
   let binary = "";
@@ -29,11 +42,28 @@ function fromBase64(b64) {
   return bytes;
 }
 
-async function deriveAesKey(passphrase, uid) {
+function generateRecoveryKey() {
+  const bytes = window.crypto.getRandomValues(new Uint8Array(20));
+  let raw = "";
+  for (let i = 0; i < bytes.length; i++) {
+    raw += RECOVERY_ALPHABET[bytes[i] % RECOVERY_ALPHABET.length];
+  }
+  // Format as QALB-XXXXX-XXXXX-XXXXX-XXXXX
+  return `QALB-${raw.slice(0, 5)}-${raw.slice(5, 10)}-${raw.slice(10, 15)}-${raw.slice(15, 20)}`;
+}
+
+function normalizeRecoveryKey(input = "") {
+  return String(input || "")
+    .toUpperCase()
+    .replace(/^QALB[-\s]*/i, "")
+    .replace(/[^A-Z0-9]/g, "");
+}
+
+async function deriveKek(secret, saltBytes, iterations = VAULT_V2_ITERATIONS) {
   const enc = new TextEncoder();
   const baseKey = await window.crypto.subtle.importKey(
     "raw",
-    enc.encode(passphrase),
+    enc.encode(secret),
     "PBKDF2",
     false,
     ["deriveKey"]
@@ -41,12 +71,35 @@ async function deriveAesKey(passphrase, uid) {
   return window.crypto.subtle.deriveKey(
     {
       name: "PBKDF2",
-      salt: enc.encode(`qalbsense-salt:${uid}`),
-      iterations: 100000,
+      salt: saltBytes,
+      iterations,
       hash: "SHA-256",
     },
     baseKey,
     { name: "AES-GCM", length: 256 },
+    true,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function deriveLegacyV1Key(passphrase, uid) {
+  const enc = new TextEncoder();
+  return deriveKek(passphrase, enc.encode(`qalbsense-salt:${uid}`), LEGACY_V1_ITERATIONS);
+}
+
+async function generateMasterKey() {
+  return window.crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 },
+    true,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function importRawAesKey(rawBytes) {
+  return window.crypto.subtle.importKey(
+    "raw",
+    rawBytes,
+    { name: "AES-GCM" },
     true,
     ["encrypt", "decrypt"]
   );
@@ -100,6 +153,60 @@ async function getSessionKey(uid) {
   }
 }
 
+function readCachedVaultMeta(uid) {
+  try {
+    const raw = localStorage.getItem(vaultMetaKey(uid));
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore malformed local cache
+  }
+  const legacyCheck = localStorage.getItem(vaultCheckKey(uid));
+  if (legacyCheck) return { vaultVersion: 1, vaultCheck: legacyCheck };
+  return null;
+}
+
+function writeCachedVaultMeta(uid, meta) {
+  try {
+    const cacheable = {
+      vaultVersion: meta.vaultVersion || 1,
+      vaultKdfIterations: meta.vaultKdfIterations || LEGACY_V1_ITERATIONS,
+      passphraseSalt: meta.passphraseSalt || "",
+      recoverySalt: meta.recoverySalt || "",
+      wrappedKeyByPassphrase: meta.wrappedKeyByPassphrase || "",
+      wrappedKeyByRecovery: meta.wrappedKeyByRecovery || "",
+      vaultCheck: meta.vaultCheck || "",
+    };
+    localStorage.setItem(vaultMetaKey(uid), JSON.stringify(cacheable));
+    if (cacheable.vaultCheck) {
+      localStorage.setItem(vaultCheckKey(uid), cacheable.vaultCheck);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function fetchVaultMetadata(uid) {
+  if (!uid) return null;
+  try {
+    const snap = await getDoc(doc(db, "users", uid));
+    if (snap.exists()) {
+      const data = snap.data() || {};
+      if (data.vaultVersion === 2 && data.wrappedKeyByPassphrase && data.vaultCheck) {
+        writeCachedVaultMeta(uid, data);
+        return data;
+      }
+      if (data.vaultCheck) {
+        const legacy = { vaultVersion: 1, vaultCheck: data.vaultCheck };
+        writeCachedVaultMeta(uid, legacy);
+        return legacy;
+      }
+    }
+  } catch {
+    // Fall back to local cache if offline or rules not yet published
+  }
+  return readCachedVaultMeta(uid);
+}
+
 export function isEncryptedValue(value) {
   return typeof value === "string" && value.startsWith(ENC_PREFIX);
 }
@@ -109,73 +216,197 @@ export function isVaultUnlocked(uid) {
   return Boolean(sessionStorage.getItem(vaultSessionKey(uid)));
 }
 
+export async function getVaultStatus(uid) {
+  if (!uid) return { configured: false, unlocked: false, version: 0 };
+  const unlocked = isVaultUnlocked(uid);
+  const meta = await fetchVaultMetadata(uid);
+  if (!meta) return { configured: false, unlocked, version: 0 };
+  return {
+    configured: true,
+    unlocked,
+    version: meta.vaultVersion === 2 ? 2 : 1,
+  };
+}
+
 export async function hasVaultConfigured(uid) {
-  if (!uid) return false;
-  if (localStorage.getItem(vaultCheckKey(uid))) return true;
-  try {
-    const snap = await getDoc(doc(db, "users", uid));
-    if (snap.exists() && snap.data()?.vaultCheck) {
-      localStorage.setItem(vaultCheckKey(uid), snap.data().vaultCheck);
-      return true;
-    }
-  } catch {
-    // ignore Firestore read error if users doc doesn't exist yet
-  }
-  return false;
+  const status = await getVaultStatus(uid);
+  return status.configured;
 }
 
+/**
+ * Creates a brand-new independent Vault v2 with a dedicated Sanctuary Passphrase
+ * (separate from the Firebase login password) and returns a one-time Recovery Key.
+ */
 export async function setupVaultPassphrase(uid, passphrase) {
-  if (!uid || !passphrase || passphrase.length < 4) {
-    throw new Error("Passphrase must be at least 4 characters.");
+  if (!uid || !passphrase || passphrase.length < 8) {
+    throw new Error("Sanctuary passphrase must be at least 8 characters.");
   }
-  const key = await deriveAesKey(passphrase, uid);
-  const checkToken = await encryptWithKey(CHECK_PLAINTEXT, key);
-  localStorage.setItem(vaultCheckKey(uid), checkToken);
-  await storeSessionKey(uid, key);
 
-  try {
-    await setDoc(doc(db, "users", uid), { vaultCheck: checkToken }, { merge: true });
-  } catch {
-    // Local check still works even if users collection rule isn't configured yet
-  }
-  return true;
+  const masterKey = await generateMasterKey();
+  const masterKeyRawB64 = toBase64(await window.crypto.subtle.exportKey("raw", masterKey));
+
+  const recoveryKey = generateRecoveryKey();
+  const passphraseSaltBytes = window.crypto.getRandomValues(new Uint8Array(16));
+  const recoverySaltBytes = window.crypto.getRandomValues(new Uint8Array(16));
+
+  const passphraseKek = await deriveKek(passphrase, passphraseSaltBytes, VAULT_V2_ITERATIONS);
+  const recoveryKek = await deriveKek(
+    normalizeRecoveryKey(recoveryKey),
+    recoverySaltBytes,
+    VAULT_V2_ITERATIONS
+  );
+
+  const wrappedKeyByPassphrase = await encryptWithKey(masterKeyRawB64, passphraseKek);
+  const wrappedKeyByRecovery = await encryptWithKey(masterKeyRawB64, recoveryKek);
+  const vaultCheck = await encryptWithKey(CHECK_PLAINTEXT, masterKey);
+
+  const meta = {
+    vaultVersion: 2,
+    vaultKdfIterations: VAULT_V2_ITERATIONS,
+    passphraseSalt: toBase64(passphraseSaltBytes),
+    recoverySalt: toBase64(recoverySaltBytes),
+    wrappedKeyByPassphrase,
+    wrappedKeyByRecovery,
+    vaultCheck,
+    vaultUpdatedAt: serverTimestamp(),
+  };
+
+  await setDoc(doc(db, "users", uid), meta, { merge: true });
+  writeCachedVaultMeta(uid, meta);
+  await storeSessionKey(uid, masterKey);
+
+  return { ok: true, recoveryKey };
 }
 
+/**
+ * Unlocks either a Vault v2 (wrapped master key) or a legacy v1 vault.
+ */
 export async function unlockVaultWithPassphrase(uid, passphrase) {
   if (!uid || !passphrase) return false;
-  const key = await deriveAesKey(passphrase, uid);
+  const meta = await fetchVaultMetadata(uid);
+  if (!meta) return false;
 
-  let checkToken = localStorage.getItem(vaultCheckKey(uid));
-  if (!checkToken) {
+  if (meta.vaultVersion === 2 && meta.wrappedKeyByPassphrase && meta.passphraseSalt) {
     try {
-      const snap = await getDoc(doc(db, "users", uid));
-      if (snap.exists() && snap.data()?.vaultCheck) {
-        checkToken = snap.data().vaultCheck;
-        localStorage.setItem(vaultCheckKey(uid), checkToken);
-      }
-    } catch {
-      // ignore
-    }
-  }
+      const saltBytes = fromBase64(meta.passphraseSalt);
+      const iterations = Number(meta.vaultKdfIterations) || VAULT_V2_ITERATIONS;
+      const passphraseKek = await deriveKek(passphrase, saltBytes, iterations);
+      const masterKeyRawB64 = await decryptWithKey(meta.wrappedKeyByPassphrase, passphraseKek);
+      const masterKey = await importRawAesKey(fromBase64(masterKeyRawB64));
+      const verified = await decryptWithKey(meta.vaultCheck, masterKey);
+      if (verified !== CHECK_PLAINTEXT) return false;
 
-  if (checkToken && isEncryptedValue(checkToken)) {
-    try {
-      const decrypted = await decryptWithKey(checkToken, key);
-      if (decrypted !== CHECK_PLAINTEXT) return false;
+      await storeSessionKey(uid, masterKey);
+      return true;
     } catch {
       return false;
     }
   }
 
-  await storeSessionKey(uid, key);
-  return true;
+  // Legacy v1 fallback
+  try {
+    const key = await deriveLegacyV1Key(passphrase, uid);
+    if (meta.vaultCheck && isEncryptedValue(meta.vaultCheck)) {
+      const decrypted = await decryptWithKey(meta.vaultCheck, key);
+      if (decrypted !== CHECK_PLAINTEXT) return false;
+    }
+    await storeSessionKey(uid, key);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
+/**
+ * Recovers a Vault v2 using the one-time Recovery Key and sets a new Sanctuary Passphrase
+ * without losing access to any existing encrypted entries. Rotates the Recovery Key.
+ */
+export async function recoverVaultWithRecoveryKey(uid, recoveryKey, newPassphrase) {
+  if (!uid) throw new Error("You must be signed in to recover your vault.");
+  if (!newPassphrase || newPassphrase.length < 8) {
+    throw new Error("New sanctuary passphrase must be at least 8 characters.");
+  }
+
+  const normalized = normalizeRecoveryKey(recoveryKey);
+  if (normalized.length < 16) {
+    throw new Error("Please enter your full QALB recovery key.");
+  }
+
+  const meta = await fetchVaultMetadata(uid);
+  if (!meta || meta.vaultVersion !== 2 || !meta.wrappedKeyByRecovery || !meta.recoverySalt) {
+    throw new Error("Recovery key is only available for Vault v2 accounts.");
+  }
+
+  let masterKey;
+  let masterKeyRawB64;
+  try {
+    const recoverySaltBytes = fromBase64(meta.recoverySalt);
+    const iterations = Number(meta.vaultKdfIterations) || VAULT_V2_ITERATIONS;
+    const recoveryKek = await deriveKek(normalized, recoverySaltBytes, iterations);
+    masterKeyRawB64 = await decryptWithKey(meta.wrappedKeyByRecovery, recoveryKek);
+    masterKey = await importRawAesKey(fromBase64(masterKeyRawB64));
+    const verified = await decryptWithKey(meta.vaultCheck, masterKey);
+    if (verified !== CHECK_PLAINTEXT) {
+      throw new Error("Invalid recovery key.");
+    }
+  } catch {
+    throw new Error("Incorrect recovery key. Please double-check every character.");
+  }
+
+  const newRecoveryKey = generateRecoveryKey();
+  const newPassphraseSalt = window.crypto.getRandomValues(new Uint8Array(16));
+  const newRecoverySalt = window.crypto.getRandomValues(new Uint8Array(16));
+
+  const newPassphraseKek = await deriveKek(newPassphrase, newPassphraseSalt, VAULT_V2_ITERATIONS);
+  const newRecoveryKek = await deriveKek(
+    normalizeRecoveryKey(newRecoveryKey),
+    newRecoverySalt,
+    VAULT_V2_ITERATIONS
+  );
+
+  const updatedMeta = {
+    vaultVersion: 2,
+    vaultKdfIterations: VAULT_V2_ITERATIONS,
+    passphraseSalt: toBase64(newPassphraseSalt),
+    recoverySalt: toBase64(newRecoverySalt),
+    wrappedKeyByPassphrase: await encryptWithKey(masterKeyRawB64, newPassphraseKek),
+    wrappedKeyByRecovery: await encryptWithKey(masterKeyRawB64, newRecoveryKek),
+    vaultCheck: meta.vaultCheck,
+    vaultUpdatedAt: serverTimestamp(),
+  };
+
+  await setDoc(doc(db, "users", uid), updatedMeta, { merge: true });
+  writeCachedVaultMeta(uid, updatedMeta);
+  await storeSessionKey(uid, masterKey);
+
+  return { ok: true, recoveryKey: newRecoveryKey };
+}
+
+export class VaultLockedError extends Error {
+  constructor(
+    message = "Your Sanctuary Vault is locked. Unlock or set up your Sanctuary Passphrase before saving encrypted entries."
+  ) {
+    super(message);
+    this.name = "VaultLockedError";
+    this.code = "VAULT_LOCKED";
+  }
+}
+
+export function isVaultLockedError(err) {
+  return Boolean(err && (err.code === "VAULT_LOCKED" || err.name === "VaultLockedError"));
+}
+
+/**
+ * Fail-closed encryption: NEVER returns plaintext if the vault key is unavailable.
+ * Throws VaultLockedError so callers refuse to save unencrypted personal data.
+ */
 export async function encryptText(plainText, uid) {
   if (!plainText || typeof plainText !== "string") return plainText;
   if (isEncryptedValue(plainText)) return plainText;
   const key = await getSessionKey(uid);
-  if (!key) return plainText;
+  if (!key) {
+    throw new VaultLockedError();
+  }
   return encryptWithKey(plainText, key);
 }
 
@@ -206,7 +437,9 @@ export function lockVault(uid) {
 export function clearLocalUserSession() {
   try {
     Object.keys(sessionStorage).forEach((k) => {
-      if (k.startsWith("qalbsense_vault_key_")) sessionStorage.removeItem(k);
+      if (k.startsWith("qalbsense_vault_key_") || k.startsWith("qalbsense_journal_draft_")) {
+        sessionStorage.removeItem(k);
+      }
     });
     Object.keys(localStorage).forEach((k) => {
       if (

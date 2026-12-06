@@ -10,7 +10,8 @@
     "import-quran": "node scripts/importQuranSql.mjs",
     "embed-rag": "node scripts/buildEmbeddings.mjs",
     "fetch-db": "node scripts/fetchDb.mjs",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test:safety": "node --test tests/crisisSafety.test.mjs",
+    "test": "node --test tests/crisisSafety.test.mjs"
   },
   "engines": {
     "node": ">=22.5.0"

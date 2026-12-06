@@ -3,7 +3,7 @@ import { auth, db } from "./firebase.js";
 import { getUserMoods } from "./moodService.js";
 import { getUserReflections } from "./reflectionService.js";
 import { getPublishedBlogs, getUserBlogReads } from "./blogService.js";
-import { encryptText, decryptText, isEncryptedValue } from "../utils/crypto.js";
+import { encryptText, decryptText, isEncryptedValue, isVaultUnlocked, VaultLockedError } from "../utils/crypto.js";
 import { hasSunnahStep, isSunnahStepPracticed } from "../utils/sunnahStep.js";
 
 const REMOTE_API_URL = "https://qalb-sense-mvp.onrender.com";
@@ -402,6 +402,11 @@ export async function getCachedWeeklyDigest(userId) {
  * and caches the result for the current week in Firestore.
  */
 export async function generateWeeklyDigest(userId) {
+  if (!isVaultUnlocked(userId)) {
+    throw new VaultLockedError(
+      "Unlock your Sanctuary Vault before generating a weekly mirror so it can be saved encrypted."
+    );
+  }
   const context = await retrieveWeeklyContext(userId);
   const data = await fetchWeeklyDigestWithFallback(context);
 
@@ -415,7 +420,8 @@ export async function generateWeeklyDigest(userId) {
     sunnahQAWrap: encQaWrap,
     sunnahQAThemes: context.sunnahQAThemes || [],
     encryptedTopMoods: encTopMoods,
-    encrypted: isEncryptedValue(encSummary),
+    encrypted: true,
+    encryptionVersion: 1,
     stats: context.stats,
     readThisWeek: context.readThisWeek,
     recommendedBlog: data.recommendedBlog || context.recommendedBlogs[0] || null,

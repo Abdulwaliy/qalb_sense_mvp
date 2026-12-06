@@ -1,7 +1,7 @@
 // src/services/moodService.js
 import { collection, addDoc, getDocs, query, where, doc, updateDoc } from "firebase/firestore";
 import { db } from "./firebase.js";
-import { encryptText, decryptText, isEncryptedValue } from "../utils/crypto.js";
+import { encryptText, decryptText, isEncryptedValue, VaultLockedError } from "../utils/crypto.js";
 
 const moodCollection = collection(db, "moods");
 
@@ -13,7 +13,8 @@ export async function logMood(userId, mood, note = "") {
       userId,
       mood: encMood,
       note: encNote,
-      encrypted: isEncryptedValue(encMood),
+      encrypted: true,
+      encryptionVersion: 1,
       timestamp: new Date(),
     });
     return docRef.id;
@@ -26,8 +27,15 @@ export async function logMood(userId, mood, note = "") {
 export async function updateMoodNote(moodId, note, userId = "") {
   if (!moodId) return;
   try {
-    const encNote = userId && note ? await encryptText(note, userId) : note;
-    await updateDoc(doc(db, "moods", moodId), { note: encNote });
+    if (note && !userId) {
+      throw new VaultLockedError("User ID is required to encrypt mood updates.");
+    }
+    const encNote = note ? await encryptText(note, userId) : "";
+    await updateDoc(doc(db, "moods", moodId), {
+      note: encNote,
+      encrypted: true,
+      encryptionVersion: 1,
+    });
   } catch (error) {
     console.error("Error updating mood intensity:", error);
     throw error;
@@ -41,9 +49,19 @@ export async function getUserMoods(userId) {
     return Promise.all(
       snapshot.docs.map(async (d) => {
         const data = d.data();
-        const mood = await decryptText(data.mood || "", userId);
-        const note = data.note ? await decryptText(data.note, userId) : "";
-        return { id: d.id, ...data, mood, note };
+        const rawMood = data.mood || "";
+        const rawNote = data.note || "";
+        const hasEncryptedPayload = isEncryptedValue(rawMood) || isEncryptedValue(rawNote);
+        const mood = await decryptText(rawMood, userId);
+        const note = rawNote ? await decryptText(rawNote, userId) : "";
+        return {
+          id: d.id,
+          ...data,
+          mood,
+          note,
+          hasEncryptedPayload,
+          isLegacyPlaintext: !hasEncryptedPayload && Boolean(rawMood),
+        };
       })
     );
   } catch (error) {

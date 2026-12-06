@@ -1,10 +1,5 @@
 import { auth } from "./firebase.js";
-import {
-  clearLocalUserSession,
-  hasVaultConfigured,
-  setupVaultPassphrase,
-  unlockVaultWithPassphrase,
-} from "../utils/crypto.js";
+import { clearLocalUserSession } from "../utils/crypto.js";
 import {
   evaluatePasswordStrength,
   validateRegistrationEmail,
@@ -135,11 +130,6 @@ export const signUp = async (email, password, { preVerifiedViaOtp = false } = {}
 
   const cred = await createUserWithEmailAndPassword(auth, emailCheck.normalizedEmail, password);
   try {
-    await setupVaultPassphrase(cred.user.uid, password);
-  } catch {
-    // Non-blocking fallback
-  }
-  try {
     await sendEmailVerification(cred.user, { url: window.location.href });
   } catch {
     // User can resend from the verification screen
@@ -186,18 +176,9 @@ export const reloadCurrentUser = async () => {
 };
 
 export const login = async (email, password) => {
-  const cred = await signInWithEmailAndPassword(auth, email, password);
-  try {
-    const configured = await hasVaultConfigured(cred.user.uid);
-    if (configured) {
-      await unlockVaultWithPassphrase(cred.user.uid, password);
-    } else {
-      await setupVaultPassphrase(cred.user.uid, password);
-    }
-  } catch {
-    // Non-blocking fallback
-  }
-  return cred;
+  // Vault encryption is intentionally decoupled from the Firebase login password
+  // so password resets never break decryption of existing sanctuary entries.
+  return signInWithEmailAndPassword(auth, email, password);
 };
 
 export const logout = () => {

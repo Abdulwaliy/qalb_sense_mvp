@@ -164,7 +164,7 @@ function LandingPage() {
             <a className="landing-text-link" href="#preview">See Inside the App ↓</a>
           </div>
           <p className="landing-privacy-note">
-            Client-side encrypted storage · Zero ads · Strictly rooted in Qur’an &amp; Sunnah
+            Encrypted private storage · Optional AI reflection · Your choice
           </p>
         </div>
 

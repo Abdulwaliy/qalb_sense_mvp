@@ -10,6 +10,7 @@ import { getLandingUrl } from "../utils/domain.js";
 import StructuredReflection from "./StructuredReflection.jsx";
 import BottomNav from "./BottomNav.jsx";
 import SanctuaryLock from "./SanctuaryLock.jsx";
+import { isVaultLockedError, isVaultUnlocked } from "../utils/crypto.js";
 import { AppTopBar } from "./BrandLogo.jsx";
 import {
   MOOD_OPTIONS,
@@ -173,7 +174,9 @@ export default function JournalStudio({ user }) {
 
   const [journal, setJournal] = useState(() => {
     try {
-      return localStorage.getItem(draftStorageKey) || "";
+      // Remove any legacy persistent localStorage draft for better shared-device privacy
+      localStorage.removeItem(draftStorageKey);
+      return sessionStorage.getItem(draftStorageKey) || "";
     } catch {
       return "";
     }
@@ -205,8 +208,8 @@ export default function JournalStudio({ user }) {
 
   useEffect(() => {
     try {
-      if (journal) localStorage.setItem(draftStorageKey, journal);
-      else localStorage.removeItem(draftStorageKey);
+      if (journal) sessionStorage.setItem(draftStorageKey, journal);
+      else sessionStorage.removeItem(draftStorageKey);
     } catch { /* ignore */ }
   }, [journal, draftStorageKey]);
 
@@ -269,7 +272,12 @@ export default function JournalStudio({ user }) {
         showToast(`Saved: ${targetMood} · ${intensityLabel}`);
       } catch (err) {
         console.error(err);
-        showToast("Could not save mood to history", "amber");
+        showToast(
+          isVaultLockedError(err)
+            ? "🔒 Unlock or set up your Sanctuary Vault above to save moods"
+            : "Could not save mood to history",
+          "amber"
+        );
       }
     }
   };
@@ -312,15 +320,24 @@ export default function JournalStudio({ user }) {
 
   const handleSaveJournal = async () => {
     if (!user || !journal.trim()) return;
+    if (!isVaultUnlocked(user.uid)) {
+      showToast("🔒 Unlock or set up your Sanctuary Vault above before saving", "amber");
+      return;
+    }
     setSavingJournal(true);
     try {
       await addJournal(user.uid, journal);
       setJournal("");
-      localStorage.removeItem(draftStorageKey);
+      sessionStorage.removeItem(draftStorageKey);
       showToast("Journal saved privately ✓");
     } catch (e) {
       console.error(e);
-      showToast("Could not save journal", "amber");
+      showToast(
+        isVaultLockedError(e)
+          ? "🔒 Unlock or set up your Sanctuary Vault above before saving"
+          : "Could not save journal",
+        "amber"
+      );
     } finally {
       setSavingJournal(false);
     }
@@ -330,6 +347,10 @@ export default function JournalStudio({ user }) {
     if (!user) return;
     if (!journal.trim()) {
       showToast("Please write a brief thought first", "amber");
+      return;
+    }
+    if (!isVaultUnlocked(user.uid)) {
+      showToast("🔒 Unlock or set up your Sanctuary Vault above before reflecting", "amber");
       return;
     }
     if (!bypassConsent) {
@@ -423,7 +444,12 @@ export default function JournalStudio({ user }) {
       showToast("Personal Du‘ā’ saved to your journal 🤲");
     } catch (e) {
       console.error(e);
-      showToast("Could not save Du‘ā’", "amber");
+      showToast(
+        isVaultLockedError(e)
+          ? "🔒 Unlock your Sanctuary Vault above to save your Du‘ā’"
+          : "Could not save Du‘ā’",
+        "amber"
+      );
     }
   };
 
@@ -584,7 +610,16 @@ export default function JournalStudio({ user }) {
                     <button
                       type="button"
                       onClick={handleToggleVoice}
-                      title={isListening ? "Stop voice typing" : "Dictate with your voice"}
+                      title={
+                        isListening
+                          ? "Stop voice typing"
+                          : "Dictate with your voice (uses your browser's speech recognition service)"
+                      }
+                      aria-label={
+                        isListening
+                          ? "Stop voice dictation"
+                          : "Voice dictation (uses browser speech recognition)"
+                      }
                       className={isListening ? "qalb-mic-live" : undefined}
                       style={{
                         display: "inline-flex", alignItems: "center", gap: 5,
@@ -656,18 +691,18 @@ export default function JournalStudio({ user }) {
               <span style={{ fontSize: 11, color: "#718276", display: "inline-flex", alignItems: "center", gap: 6 }}>
                 {journal.length > 0 ? (
                   <>
-                    <span className="qalb-draft-badge"><IconCheckSmall /> Draft saved</span>
+                    <span className="qalb-draft-badge"><IconCheckSmall /> Session draft</span>
                     <span>{wordCount} word{wordCount !== 1 ? "s" : ""}</span>
                   </>
                 ) : (
-                  "Private to your account · a few honest sentences are enough"
+                  "Private to your account · drafts clear when this tab closes"
                 )}
               </span>
               {journal.length > 0 && (
                 <button
                   type="button"
                   className="qalb-clear-draft"
-                  onClick={() => { setJournal(""); localStorage.removeItem(draftStorageKey); }}
+                  onClick={() => { setJournal(""); sessionStorage.removeItem(draftStorageKey); }}
                 >
                   Clear
                 </button>

@@ -184,24 +184,80 @@ export default function PrivacyPage({ user = null }) {
         <main style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <PolicySection
             number="01"
-            title="What Is Encrypted at Rest (Client-Side AES-256-GCM)"
+            title="What Is Encrypted at Rest (Fail-Closed Client-Side AES-256-GCM)"
           >
             <p>
-              When you save a journal entry, mood check-in, AI reflection, or weekly mirror summary
-              to your account, QalbSense encrypts those sensitive fields{" "}
+              When you save a journal entry, mood check-in, AI reflection, closing du‘ā’, or weekly
+              mirror summary to your account, QalbSense encrypts those sensitive fields{" "}
               <strong>inside your browser using AES-256-GCM</strong> before sending them to Cloud
-              Firestore.
+              Firestore. Encryption fails closed: if your Sanctuary Vault is locked, QalbSense
+              refuses to save rather than falling back to plaintext.
             </p>
             <p>
-              If you set a personal Sanctuary Passphrase, your encryption key is derived locally via
-              PBKDF2 (100,000 iterations) and is never sent to our database. Anyone viewing the raw
-              Firestore database sees encrypted ciphertext rather than your readable journal entries.
+              Your Sanctuary Vault uses an independent 256-bit master key wrapped by your dedicated{" "}
+              <strong>Sanctuary Passphrase</strong> (PBKDF2-SHA256, 210,000 iterations) and a
+              one-time <strong>Recovery Key</strong> — completely separate from your Firebase login
+              password so password resets never break access to your encrypted journal history.
             </p>
           </PolicySection>
 
           <PolicySection
             number="02"
-            title="Optional AI Processing (Why We Do Not Claim Blanket End-to-End Encryption)"
+            title="Activity-by-Activity Privacy Breakdown"
+          >
+            <div style={{ overflowX: "auto" }}>
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse: "collapse",
+                  fontSize: 13.5,
+                  lineHeight: 1.55,
+                }}
+              >
+                <thead>
+                  <tr style={{ borderBottom: "1px solid #dce5da", textAlign: "left", color: "#132a20" }}>
+                    <th style={{ padding: "8px 10px 8px 0" }}>Activity</th>
+                    <th style={{ padding: "8px 0" }}>How Your Data Is Handled</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    [
+                      "Saved journals, moods & reflections",
+                      "Encrypted in your browser (AES-256-GCM) before storage in Cloud Firestore. Fails closed if vault is locked.",
+                    ],
+                    [
+                      "Save only",
+                      "Encrypted in your browser and saved to Firestore. Never sent to any AI provider.",
+                    ],
+                    [
+                      "AI Reflect, Ask QalbSense & Weekly Mirror",
+                      "Only the text required for that request is sent over HTTPS to QalbSense’s authenticated backend for retrieval and AI generation, then encrypted locally before saving.",
+                    ],
+                    [
+                      "Unsaved journal drafts",
+                      "Held temporarily in browser sessionStorage while typing so you don’t lose work; automatically cleared when the tab closes, on save, or on sign-out.",
+                    ],
+                    [
+                      "Voice dictation (Speak button)",
+                      "Uses your browser’s built-in Web Speech API (SpeechRecognition). Depending on your browser/OS (e.g. Chrome/Google or Safari/Apple), audio transcription may be processed by the browser vendor’s speech service outside QalbSense.",
+                    ],
+                  ].map(([activity, handling]) => (
+                    <tr key={activity} style={{ borderBottom: "1px solid #eef3ec" }}>
+                      <td style={{ padding: "9px 12px 9px 0", fontWeight: 600, color: "#1d3129", verticalAlign: "top", whiteSpace: "nowrap" }}>
+                        {activity}
+                      </td>
+                      <td style={{ padding: "9px 0", color: "#3d5649" }}>{handling}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </PolicySection>
+
+          <PolicySection
+            number="03"
+            title="Optional AI Processing & Semantic Retrieval"
           >
             <p>
               True end-to-end encryption means no server or third-party processor ever sees plaintext
@@ -233,38 +289,52 @@ export default function PrivacyPage({ user = null }) {
           </PolicySection>
 
           <PolicySection
-            number="03"
-            title="AI Provider Data Handling"
+            number="04"
+            title="AI Providers: Chat Inference vs. Semantic Embeddings"
           >
             <p>
-              When you invoke an AI feature, your request is processed transiently by our AI
-              providers solely to generate the response:
+              When you invoke an AI feature (<strong>Reflect</strong>,{" "}
+              <strong>Ask QalbSense</strong>, or <strong>Weekly Mirror</strong>), two distinct
+              processing steps may occur over encrypted HTTPS:
             </p>
             <ul style={{ margin: "10px 0 0", paddingLeft: 20, lineHeight: 1.7 }}>
               <li>
-                <strong>Groq (Primary Inference — Zero Data Retention Enabled):</strong> Processes
-                requests over TLS to return structured Qur’ān &amp; Sunnah reflections and answers.
-                Our Groq organization has <strong>Zero Data Retention (ZDR)</strong> enabled,
-                meaning Groq does not train models on your inputs or retain prompt/response content
-                after inference.
+                <strong>Chat Inference — Groq (Primary, Zero Data Retention Enabled):</strong>{" "}
+                Processes your prompt over TLS to generate structured Qur’ān &amp; Sunnah
+                reflections and answers. Our Groq organization has{" "}
+                <strong>Zero Data Retention (ZDR)</strong> enabled, meaning Groq does not train
+                models on your inputs or retain prompt/response content after inference.
               </li>
               <li>
-                <strong>Google Gemini (Fallback Inference):</strong> Used when primary inference is
-                unavailable. Requests are transmitted over HTTPS under Google’s Gemini API terms.
+                <strong>Semantic Retrieval Embeddings — Google Gemini (<code>gemini-embedding-001</code>):</strong>{" "}
+                Even when Groq generates the chat response, QalbSense may send your query or weekly
+                themes to Google’s Gemini embedding endpoint solely to compute vector similarity for
+                retrieving relevant Qur’ān verses, Hadiths, or Tazkiyah articles. QalbSense does not
+                retain raw personal query strings in its server embedding cache.
+              </li>
+              <li>
+                <strong>Chat Inference Fallback — Google Gemini:</strong> Used only when primary
+                Groq inference is unavailable. Requests are transmitted over HTTPS under Google’s
+                Gemini API terms.
               </li>
             </ul>
           </PolicySection>
 
           <PolicySection
-            number="04"
-            title="Browser Session & Local Device Security Model"
+            number="05"
+            title="Browser Session, Drafts, Voice & Local Device Security Model"
           >
             <p>
               To keep your experience smooth while you read and write, your active vault encryption
-              key is held in your browser’s <code>sessionStorage</code> for the duration of your
-              tab session. Drafts and recent local UI state (such as your last viewed ayah or local
-              Q&amp;A history) are stored in <code>localStorage</code> and cleared automatically
-              when you sign out.
+              key and unsaved journal drafts are held in your browser’s <code>sessionStorage</code>{" "}
+              for the duration of your tab session and cleared when the tab closes or when you sign
+              out. Non-journal UI state (such as your last viewed ayah) is cleared from{" "}
+              <code>localStorage</code> on sign-out.
+            </p>
+            <p>
+              If you choose to use the optional <strong>Speak</strong> dictation button, your
+              browser’s Web Speech API handles speech-to-text conversion; depending on your browser
+              and operating system, audio may be processed by your browser vendor’s speech service.
             </p>
             <p>
               <strong>What this protects against — and what it does not:</strong> Client-side
@@ -277,7 +347,7 @@ export default function PrivacyPage({ user = null }) {
           </PolicySection>
 
           <PolicySection
-            number="05"
+            number="06"
             title="Your Controls & Account Data"
           >
             <ul style={{ margin: "6px 0 0", paddingLeft: 20, lineHeight: 1.75 }}>

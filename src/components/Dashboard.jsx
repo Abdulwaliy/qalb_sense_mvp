@@ -6,7 +6,9 @@ import { logout } from "../services/authService.js";
 import { getLandingUrl } from "../utils/domain.js";
 import AyahActions from "./AyahActions.jsx";
 import BottomNav from "./BottomNav.jsx";
+import SanctuaryLock from "./SanctuaryLock.jsx";
 import { AppTopBar } from "./BrandLogo.jsx";
+import { isVaultLockedError, isVaultUnlocked } from "../utils/crypto.js";
 import { MOOD_OPTIONS, CORE_MOOD_STATES, INTENSITY_OPTIONS } from "../constants/moods.js";
 
 /* ─────────────────────────────────────────
@@ -308,7 +310,11 @@ export default function Dashboard({ user }) {
       showToast(`Saved: ${selectedMood} · ${intensityLabel}`);
     } catch (err) {
       console.error(err);
-      showToast("Failed to save mood check-in");
+      showToast(
+        isVaultLockedError(err)
+          ? "🔒 Unlock or set up your Sanctuary Vault above to save moods"
+          : "Failed to save mood check-in"
+      );
     }
   };
 
@@ -362,13 +368,21 @@ export default function Dashboard({ user }) {
   /* ── Journal ── */
   const handleSaveJournal = async () => {
     if (!journalContent.trim()) return;
+    if (!isVaultUnlocked(user?.uid)) {
+      showToast("🔒 Unlock or set up your Sanctuary Vault above before saving");
+      return;
+    }
     try {
       await addJournal(user.uid, journalContent);
       try { localStorage.removeItem(draftKey); } catch {}
       showToast("Journal entry saved ✓");
     } catch (err) {
       console.error(err);
-      showToast("Failed to save journal");
+      showToast(
+        isVaultLockedError(err)
+          ? "🔒 Unlock or set up your Sanctuary Vault above before saving"
+          : "Failed to save journal"
+      );
     }
   };
 
@@ -431,7 +445,11 @@ export default function Dashboard({ user }) {
         }
       } catch (saveErr) {
         console.error("Failed to save reflection:", saveErr);
-        showToast("Reflection generated (could not save to history)");
+        showToast(
+          isVaultLockedError(saveErr)
+            ? "🔒 Reflection shown, but unlock your Sanctuary Vault to save it encrypted"
+            : "Reflection generated (could not save to history)"
+        );
       }
     } catch (err) {
       console.error("Reflection generation error:", err);
@@ -452,7 +470,11 @@ export default function Dashboard({ user }) {
       showToast("Du‘ā’ saved — Āmīn 🤲");
     } catch (err) {
       console.error(err);
-      showToast("Could not save Du‘ā’");
+      showToast(
+        isVaultLockedError(err)
+          ? "🔒 Unlock your Sanctuary Vault above to save your Du‘ā’"
+          : "Could not save Du‘ā’"
+      );
     }
   };
 
@@ -606,6 +628,8 @@ export default function Dashboard({ user }) {
               {dateLabel}
             </div>
           </header>
+
+          <SanctuaryLock user={user} />
 
           {/* ── MOOD (OPTION A: STEP-BY-STEP POP-OUT FLOW) ── */}
           <div className="qalb-section-1" style={{ margin: "18px 20px 0", border: "1px solid #e2e9df", borderRadius: 20, background: "#ffffff", boxShadow: "0 4px 20px rgba(29, 49, 41, 0.04)", overflow: "hidden" }}>

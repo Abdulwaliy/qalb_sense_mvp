@@ -8,6 +8,23 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+                            && request.auth.uid == uid
+                            && request.resource.data.keys().hasOnly([
+                                 'vaultVersion',
+                                 'vaultKdfIterations',
+                                 'passphraseSalt',
+                                 'recoverySalt',
+                                 'wrappedKeyByPassphrase',
+                                 'wrappedKeyByRecovery',
+                                 'vaultCheck',
+                                 'vaultUpdatedAt'
+                               ]);
+      allow delete: if false;
+    }
+
     match /reflections/{docId} {
       allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;

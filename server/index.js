@@ -37,6 +37,11 @@ import {
   requireFirebaseAuth,
   securityErrorHandler,
 } from "./securityMiddleware.js";
+import {
+  assessCrisisRisk,
+  buildDeterministicCrisisResponse,
+  SIGNIFICANT_DISTRESS_SUPPORT_FOOTER,
+} from "./crisisSafety.js";
 import { retrieveSemanticBlogRecommendation } from "./ragService.js";
 import { retrievePsychologyHadiths, getPsychologyThemes } from "./sunnahRagService.js";
 import {
@@ -809,6 +814,21 @@ app.post("/api/reflection", requireFirebaseAuth, reflectionGuard, async (req, re
         message: basicCheck.message,
       });
     }
+
+    // Deterministic 4-tier crisis safety pathway (independent of the generative model)
+    const crisisAssessment = assessCrisisRisk(journal);
+    if (crisisAssessment.bypassModel) {
+      const crisisResp = buildDeterministicCrisisResponse(crisisAssessment.tier);
+      return res.json({
+        reflection: crisisResp.reflection,
+        verifiedAyah: crisisResp.verifiedAyah,
+        verifiedSunnah: null,
+        safetyTier: crisisResp.safetyTier,
+        safetyOverride: true,
+        crisisResources: crisisResp.crisisResources,
+      });
+    }
+
     if (isClearlyOutOfScopeQuestion(journal)) {
       return res.json({
         outOfScope: true,
@@ -827,7 +847,8 @@ app.post("/api/reflection", requireFirebaseAuth, reflectionGuard, async (req, re
     const { promptQuestion, userEntry } = splitGuidedJournal(journal);
     const userJournalForRetrieval = userEntry || String(journal || "");
 
-    const distressDetected = hasSevereDistressSignal(journal);
+    const distressDetected =
+      crisisAssessment.tier === "significant_distress" || hasSevereDistressSignal(journal);
     const medicalDetected = hasClinicalMedicalSignal(journal);
     const [journalAyahs, moodAyahs] = await Promise.all([
       getVerifiedAyahsForQuestion(userJournalForRetrieval, mood, 2).catch(() => []),
@@ -916,11 +937,8 @@ app.post("/api/reflection", requireFirebaseAuth, reflectionGuard, async (req, re
 
     reflection = ensureArabicTermsTranslated(reflection);
 
-    if (
-      distressDetected &&
-      !/trusted loved one|local imam|qualified professional|reach out to/i.test(reflection)
-    ) {
-      reflection = `${reflection.replace(/\s+$/, "")} ${DISTRESS_SUPPORT_LINE}`;
+    if (distressDetected && !/findahelpline\.com/i.test(reflection)) {
+      reflection = `${reflection.replace(/\s+$/, "")}\n\n${SIGNIFICANT_DISTRESS_SUPPORT_FOOTER}`;
     }
 
     if (
@@ -1279,6 +1297,23 @@ app.post("/api/sunnah-qa", requireFirebaseAuth, sunnahQaGuard, async (req, res) 
     if (question.length > 1200) {
       return res.status(413).json({ error: "Question is too long (max 1,200 characters)." });
     }
+
+    // Deterministic 4-tier crisis safety pathway (independent of the generative model)
+    const crisisAssessment = assessCrisisRisk(question);
+    if (crisisAssessment.bypassModel) {
+      const crisisResp = buildDeterministicCrisisResponse(crisisAssessment.tier);
+      return res.json({
+        answer: crisisResp.answer,
+        followUps: [],
+        sources: crisisResp.sources,
+        verifiedAyah: crisisResp.verifiedAyah,
+        verifiedAyahs: [crisisResp.verifiedAyah],
+        safetyTier: crisisResp.safetyTier,
+        safetyOverride: true,
+        crisisResources: crisisResp.crisisResources,
+      });
+    }
+
     if (isClearlyOutOfScopeQuestion(question)) {
       return res.json({
         outOfScope: true,
@@ -1298,7 +1333,8 @@ app.post("/api/sunnah-qa", requireFirebaseAuth, sunnahQaGuard, async (req, res) 
       return res.status(500).json({ error: "Missing AI API key on server" });
     }
 
-    const distressDetected = hasSevereDistressSignal(question);
+    const distressDetected =
+      crisisAssessment.tier === "significant_distress" || hasSevereDistressSignal(question);
     const medicalDetected = hasClinicalMedicalSignal(question);
 
     const contextText = [moodContext, journalThemes].filter(Boolean).join(" ");
@@ -1415,11 +1451,8 @@ app.post("/api/sunnah-qa", requireFirebaseAuth, sunnahQaGuard, async (req, res) 
 
     let { answer, followUps } = parseSunnahQAResponse(effectiveContent);
 
-    if (
-      distressDetected &&
-      !/trusted loved one|local imam|qualified professional|reach out to/i.test(answer)
-    ) {
-      answer = `${answer.replace(/\s+$/, "")} ${DISTRESS_SUPPORT_LINE}`;
+    if (distressDetected && !/findahelpline\.com/i.test(answer)) {
+      answer = `${answer.replace(/\s+$/, "")}\n\n${SIGNIFICANT_DISTRESS_SUPPORT_FOOTER}`;
     }
 
     if (
