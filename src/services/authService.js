@@ -10,6 +10,7 @@ import {
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
+  sendPasswordResetEmail,
 } from "firebase/auth";
 
 export const signUp = async (email, password) => {
@@ -38,9 +39,13 @@ export const login = async (email, password) => {
 };
 
 export const logout = () => {
-  clearLocalUserSession();
-  return signOut(auth);
+  return signOut(auth).then(() => {
+    clearLocalUserSession();
+  });
 };
+
+export const requestPasswordReset = (email) =>
+  sendPasswordResetEmail(auth, email, { url: window.location.href });
 
 export const observeAuthState = (callback) =>
   onAuthStateChanged(auth, callback);

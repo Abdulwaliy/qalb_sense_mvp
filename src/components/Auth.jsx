@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { signUp, login, logout } from "../services/authService.js";
+import { signUp, login, logout, requestPasswordReset } from "../services/authService.js";
 import { getLandingUrl } from "../utils/domain.js";
 import { BrandLogo } from "./BrandLogo.jsx";
 
@@ -48,10 +47,20 @@ const IconUser = () => (
 /* ─────────────────────────────────────────
    FIELD COMPONENT
 ───────────────────────────────────────── */
-function Field({ icon, label, type = "text", value, onChange, placeholder, rightEl }) {
+function Field({
+  icon,
+  label,
+  type = "text",
+  value,
+  onChange,
+  placeholder,
+  rightEl,
+  autoComplete,
+}) {
+  const fieldId = `qalb-auth-${label.toLowerCase().replace(/\s+/g, "-")}`;
   return (
     <div style={{ marginBottom: 16 }}>
-      <label style={{
+      <label htmlFor={fieldId} style={{
         display: "block",
         fontFamily: "'DM Sans', sans-serif",
         fontSize: 10,
@@ -71,10 +80,14 @@ function Field({ icon, label, type = "text", value, onChange, placeholder, right
           {icon}
         </span>
         <input
+          id={fieldId}
+          name={fieldId}
           type={type}
           value={value}
           onChange={onChange}
           placeholder={placeholder}
+          autoComplete={autoComplete}
+          required
           className="qalb-auth-input"
           style={{ paddingLeft: 40, paddingRight: rightEl ? 44 : 16 }}
         />
@@ -177,16 +190,48 @@ export default function Auth({ user, initialMode = "login" }) {
   const [loading, setLoading]       = useState(false);
   const [toast, setToast]           = useState({ message: "", type: "success", visible: false });
 
-  const showToast = (message, type = "success") => {
-    setToast({ message, type, visible: true });
-    setTimeout(() => setToast(t => ({ ...t, visible: false })), 3000);
+  const getErrorMessage = (error) => {
+    switch (error?.code) {
+      case "auth/invalid-email":
+        return "Enter a valid email address.";
+      case "auth/email-already-in-use":
+        return "An account with this email already exists. Try signing in.";
+      case "auth/weak-password":
+        return "Choose a stronger password (at least 6 characters).";
+      case "auth/invalid-credential":
+      case "auth/wrong-password":
+      case "auth/user-not-found":
+        return mode === "reset-password"
+          ? "If an account exists for this email, a reset link will be sent shortly."
+          : "The email or password is incorrect.";
+      case "auth/too-many-requests":
+        return "Too many attempts. Please wait a little before trying again.";
+      case "auth/network-request-failed":
+        return "Unable to connect. Check your internet connection and try again.";
+      case "auth/operation-not-allowed":
+        return "Email and password sign-in is not enabled for this Firebase project.";
+      default:
+        return "Something went wrong. Please try again.";
+    }
   };
 
-  const handleSubmit = async () => {
-    if (!email || !password) { showToast("Please fill in all fields", "error"); return; }
+  const showToast = (message, type = "success") => {
+    setToast({ message, type, visible: true });
+    setTimeout(() => setToast(t => ({ ...t, visible: false })), 5000);
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (!email || (mode !== "reset-password" && !password)) {
+      showToast("Please fill in all fields", "error");
+      return;
+    }
     setLoading(true);
     try {
-      if (mode === "signup") {
+      if (mode === "reset-password") {
+        await requestPasswordReset(email);
+        showToast("If an account exists for this email, a reset link will be sent shortly.");
+      } else if (mode === "signup") {
         await signUp(email, password);
         showToast("Welcome — your account is ready ✓");
       } else {
@@ -194,13 +239,20 @@ export default function Auth({ user, initialMode = "login" }) {
         showToast("Welcome back ✓");
       }
     } catch (err) {
-      showToast(err.message, "error");
+      const message = getErrorMessage(err);
+      const accountNotFoundDuringReset =
+        mode === "reset-password" && err?.code === "auth/user-not-found";
+      showToast(message, accountNotFoundDuringReset ? "success" : "error");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleKeyDown = (e) => { if (e.key === "Enter") handleSubmit(); };
+  const changeMode = (nextMode) => {
+    setMode(nextMode);
+    setPassword("");
+    setToast((current) => ({ ...current, visible: false }));
+  };
 
   if (user) return (
     <>
@@ -237,33 +289,39 @@ export default function Auth({ user, initialMode = "login" }) {
             </div>
 
             <h1 className="qalb-auth-title">
-              {mode === "login" ? "Welcome back" : "Begin your journey"}
+              {mode === "login"
+                ? "Welcome back"
+                : mode === "signup" ? "Begin your journey" : "Reset your password"}
             </h1>
             <p className="qalb-auth-subtitle">
               {mode === "login"
                 ? "Your sanctuary awaits"
-                : "A space for your heart to breathe"}
+                : mode === "signup"
+                  ? "A space for your heart to breathe"
+                  : "We’ll email you a secure link to choose a new password"}
             </p>
           </header>
 
           {/* ── TAB TOGGLE ── */}
-          <div className="qalb-auth-tabs">
+          {mode !== "reset-password" && <div className="qalb-auth-tabs">
             <button
+              type="button"
               className={`qalb-tab${mode === "login" ? " active" : ""}`}
-              onClick={() => setMode("login")}
+              onClick={() => changeMode("login")}
             >
               Sign in
             </button>
             <button
+              type="button"
               className={`qalb-tab${mode === "signup" ? " active" : ""}`}
-              onClick={() => setMode("signup")}
+              onClick={() => changeMode("signup")}
             >
               Create account
             </button>
-          </div>
+          </div>}
 
           {/* ── FORM ── */}
-          <div className="qalb-auth-form">
+          <form className="qalb-auth-form" onSubmit={handleSubmit}>
             <Field
               icon={<IconEmail />}
               label="Email"
@@ -271,52 +329,86 @@ export default function Auth({ user, initialMode = "login" }) {
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder="you@example.com"
+              autoComplete="email"
             />
-            <Field
+            {mode !== "reset-password" && <Field
               icon={<IconLock />}
               label="Password"
               type={showPass ? "text" : "password"}
               value={password}
               onChange={e => setPassword(e.target.value)}
               placeholder="••••••••"
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
               rightEl={
-                <span onClick={() => setShowPass(s => !s)}>
+                <button
+                  type="button"
+                  aria-label={showPass ? "Hide password" : "Show password"}
+                  onClick={() => setShowPass(s => !s)}
+                  style={{ border: 0, padding: 0, background: "transparent", cursor: "pointer" }}
+                >
                   <IconEye show={showPass} />
-                </span>
+                </button>
               }
-            />
+            />}
+
+            {mode === "login" && (
+              <button
+                type="button"
+                className="qalb-auth-forgot"
+                onClick={() => changeMode("reset-password")}
+              >
+                Forgot password?
+              </button>
+            )}
 
             {/* Submit */}
             <button
+              type="submit"
               className="qalb-auth-btn-primary"
-              onClick={handleSubmit}
-              onKeyDown={handleKeyDown}
               disabled={loading}
             >
               {loading
                 ? "Please wait…"
-                : mode === "login" ? "Sign in" : "Create account"}
+                : mode === "login"
+                  ? "Sign in"
+                  : mode === "signup" ? "Create account" : "Send reset link"}
             </button>
 
-            {/* Divider */}
-            <div className="qalb-auth-divider">
-              <div className="qalb-rule" />
-              <span className="qalb-auth-divider-text">or</span>
-              <div className="qalb-rule" />
-            </div>
+            {mode === "reset-password" ? (
+              <p className="qalb-auth-switch">
+                Remembered it?{" "}
+                <button
+                  type="button"
+                  className="qalb-auth-switch-link"
+                  onClick={() => changeMode("login")}
+                >
+                  Back to sign in
+                </button>
+              </p>
+            ) : (
+              <>
+                {/* Divider */}
+                <div className="qalb-auth-divider">
+                  <div className="qalb-rule" />
+                  <span className="qalb-auth-divider-text">or</span>
+                  <div className="qalb-rule" />
+                </div>
 
-            {/* Mode switch */}
-            <p className="qalb-auth-switch">
-              {mode === "login" ? "New here?" : "Already have an account?"}
-              {" "}
-              <span
-                className="qalb-auth-switch-link"
-                onClick={() => setMode(mode === "login" ? "signup" : "login")}
-              >
-                {mode === "login" ? "Create an account" : "Sign in"}
-              </span>
-            </p>
-          </div>
+                {/* Mode switch */}
+                <p className="qalb-auth-switch">
+                  {mode === "login" ? "New here?" : "Already have an account?"}
+                  {" "}
+                  <button
+                    type="button"
+                    className="qalb-auth-switch-link"
+                    onClick={() => changeMode(mode === "login" ? "signup" : "login")}
+                  >
+                    {mode === "login" ? "Create an account" : "Sign in"}
+                  </button>
+                </p>
+              </>
+            )}
+          </form>
 
           {/* ── FOOTER AYAH ── */}
           <footer className="qalb-auth-footer">
@@ -540,11 +632,20 @@ const STYLES = `
   font-family: 'DM Sans', sans-serif;
 }
 .qalb-auth-switch-link {
+  border: 0; padding: 0; background: transparent;
+  font: inherit;
   color: #167754; cursor: pointer;
   text-decoration: underline; text-underline-offset: 3px;
   transition: color 0.2s;
 }
 .qalb-auth-switch-link:hover { color: #0c533c; }
+.qalb-auth-forgot {
+  display: block; margin: -5px 0 16px auto;
+  border: 0; padding: 0; background: transparent;
+  color: #167754; cursor: pointer; font: inherit;
+  font-size: 11px; text-decoration: underline; text-underline-offset: 3px;
+}
+.qalb-auth-forgot:hover { color: #0c533c; }
 
 /* Footer ayah */
 .qalb-auth-footer {

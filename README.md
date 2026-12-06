@@ -15,6 +15,7 @@
 - **Tazkiyah Journal Blog (`/blog`, `/blog/:slug`):** Editorial essays on *Tazkiyat an-Nafs* and heart psychology, backed by a **Firebase Blog CMS** (`/admin/blog`) with drafts, publishing, and mood-tag linking.
 
 ### Daily Sanctuary App (`/app`)
+- **Firebase Authentication:** Email/password account creation and sign-in, session-aware sign-out, and email-based password reset.
 - **2-Step Mood & Intensity Check-In:** Track inner states across 20 nuanced Islamic psychology emotions (*Qabḍ*, *Basṭ*, *Sakīnah*, *Al-Qalaq*, *Nadam*, etc.) calibrated by intensity.
 - **Mood-Aware Voice & Text Journaling:** Reflective prompts, auto-saved local drafts, and hands-free voice journaling.
 - **Revelation-Anchored AI Reflections (Pop-Out Modal):**
@@ -35,6 +36,7 @@
 - **Frontend:** React 19, Vite 7, React Router 7
 - **Backend:** Node.js, Express 5 (`server/index.js`) hosted on Render
 - **Auth & Database:** Firebase Authentication & Cloud Firestore (with per-user `firestore.rules`)
+- **Edge security:** Cloudflare is not active yet; the current public deployment is GitHub Pages.
 - **AI & Islamic APIs:**
   - Groq Chat Completions API (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`)
   - Google Gemini API (`gemini-3.8-flash` backup + `gemini-embedding-001` for Semantic RAG)
@@ -77,10 +79,22 @@ Create a `.env.local` file in the root directory:
 ```env
 VITE_FIREBASE_API_KEY="your_firebase_web_api_key"
 ```
+In Firebase Console, enable **Email/Password** under Authentication sign-in providers and add each deployed landing-page and app hostname to **Authorized domains**. Configure the password-reset email template and enable email-enumeration protection where available.
 Start the Vite dev server (`http://localhost:5173`):
 ```bash
 npm run dev
 ```
+
+### Cloudflare edge protection
+
+The current site is available on its GitHub Pages URL, which Cloudflare cannot protect without a custom domain. No Cloudflare zone or custom domain is configured yet. To enable edge protection:
+
+1. Register a domain and add it as a zone in Cloudflare.
+2. Connect the custom domain to the GitHub Pages site using the DNS target and domain-verification steps shown in GitHub Pages settings; enable Cloudflare proxying only after GitHub has issued the domain's HTTPS certificate.
+3. Configure Cloudflare HTTPS, managed WAF rules, bot protection, rate limits, and response security headers for both the landing and app hostnames.
+4. Add each custom hostname to Firebase Authentication's authorized domains and verify sign-in and password-reset links on both.
+
+Cloudflare proxy/WAF rules protect requests served through the custom domain; the public `github.io` URL remains a bypass, and browser Firebase SDK traffic goes directly to Firebase rather than through Cloudflare. Keep Firestore rules restrictive and configure Firebase's own abuse protections as well.
 
 ### 2. Backend (`server/`)
 ```bash
