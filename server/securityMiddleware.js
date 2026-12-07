@@ -167,8 +167,20 @@ export function createRequireFirebaseAuth({ verifyToken, isConfigured } = {}) {
       });
     }
 
+    let verifier = verifyToken;
+    if (!verifier) {
+      try {
+        const adminAuth = getAdminAuth();
+        verifier = (t) => adminAuth.verifyIdToken(t);
+      } catch (initErr) {
+        logSecurityEvent("auth_admin_init_error", { route: req.path, message: initErr.message });
+        return res.status(503).json({
+          error: "Authentication verification service failed to initialize on the server.",
+        });
+      }
+    }
+
     try {
-      const verifier = verifyToken || ((t) => getAdminAuth().verifyIdToken(t));
       const decoded = await verifier(match[1].trim());
       if (!decoded.email_verified) {
         abuseMetrics.unverifiedEmailBlocks += 1;

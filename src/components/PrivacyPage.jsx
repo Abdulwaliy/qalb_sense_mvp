@@ -419,11 +419,13 @@ export default function PrivacyPage({ user = null }) {
             title="Browser Session, Drafts, Voice & Local Device Security Model"
           >
             <p>
-              To keep your experience smooth while you read and write, your active vault encryption
-              key and unsaved journal drafts are held in your browser’s <code>sessionStorage</code>{" "}
-              for the duration of your tab session and cleared when the tab closes or when you sign
-              out. Non-journal UI state (such as your last viewed ayah) is cleared from{" "}
-              <code>localStorage</code> on sign-out.
+              When you choose <strong>Remember on this device for 30 days</strong>, your unlocked
+              vault key is stored in your browser’s <code>IndexedDB</code> as a{" "}
+              <strong>non-extractable</strong> Web Crypto <code>CryptoKey</code> (meaning its raw
+              key bytes cannot be exported by JavaScript) and automatically expires after 30 days.
+              On shared devices, uncheck that option to keep the key tab-only. Unsaved journal
+              drafts live in <code>sessionStorage</code> and clear when the tab closes or on
+              sign-out.
             </p>
             <p>
               If you choose to use the optional <strong>Speak</strong> dictation button, your

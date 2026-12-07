@@ -6,16 +6,33 @@ let cachedDb = null;
 let cachedAuth = null;
 
 function parseServiceAccountFromEnv() {
-  const rawJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim();
+  let rawJson = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim();
   if (rawJson) {
+    // Strip accidental outer quotes if pasted wrapped in quotes in a hosting dashboard
+    if (
+      (rawJson.startsWith("'") && rawJson.endsWith("'")) ||
+      (rawJson.startsWith('"') && rawJson.endsWith('"') && !rawJson.startsWith('{"'))
+    ) {
+      rawJson = rawJson.slice(1, -1).trim();
+    }
     try {
       const parsed = JSON.parse(rawJson);
       if (parsed.private_key && typeof parsed.private_key === "string") {
         parsed.private_key = parsed.private_key.replace(/\\n/g, "\n");
       }
       return parsed;
-    } catch (err) {
-      throw new Error(`Invalid FIREBASE_SERVICE_ACCOUNT_JSON: ${err.message}`);
+    } catch {
+      // Fallback: Render UI can introduce literal newlines inside private_key when pasting multi-line JSON
+      try {
+        const sanitized = rawJson.replace(/\r?\n/g, "\\n");
+        const parsed = JSON.parse(sanitized);
+        if (parsed.private_key && typeof parsed.private_key === "string") {
+          parsed.private_key = parsed.private_key.replace(/\\n/g, "\n");
+        }
+        return parsed;
+      } catch (err2) {
+        throw new Error(`Invalid FIREBASE_SERVICE_ACCOUNT_JSON: ${err2.message}`);
+      }
     }
   }
 
@@ -75,6 +92,18 @@ export function getAdminAuth() {
   ensureAdminApp();
   cachedAuth = getAuth();
   return cachedAuth;
+}
+
+export function checkFirebaseAdminHealth() {
+  if (!isFirebaseAdminConfigured()) {
+    return { configured: false, ready: false, error: "not_configured" };
+  }
+  try {
+    getAdminAuth();
+    return { configured: true, ready: true, error: null };
+  } catch (err) {
+    return { configured: true, ready: false, error: err?.message || "init_failed" };
+  }
 }
 
 export { FieldValue };

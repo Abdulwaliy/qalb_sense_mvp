@@ -19,10 +19,101 @@ const CHECK_PLAINTEXT = "qalbsense-vault-verified-v1";
 const VAULT_V2_ITERATIONS = 210000;
 const LEGACY_V1_ITERATIONS = 100000;
 const RECOVERY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // Crockford-like (no 0/O/1/I/L)
+const DEFAULT_REMEMBER_DAYS = 30;
+const IDB_NAME = "qalbsense_vault_db";
+const IDB_STORE = "keys";
+
+const memoryKeyCache = new Map(); // uid -> non-extractable CryptoKey
 
 const vaultSessionKey = (uid) => `qalbsense_vault_key_${uid}`;
 const vaultCheckKey = (uid) => `qalbsense_vault_check_${uid}`;
 const vaultMetaKey = (uid) => `qalbsense_vault_meta_${uid}`;
+
+function openVaultIdb() {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const dbInst = req.result;
+        if (!dbInst.objectStoreNames.contains(IDB_STORE)) {
+          dbInst.createObjectStore(IDB_STORE, { keyPath: "uid" });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbPutKey(uid, key, expiresAt) {
+  const dbInst = await openVaultIdb();
+  if (!dbInst) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = dbInst.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put({ uid, key, expiresAt });
+      tx.oncomplete = () => {
+        dbInst.close();
+        resolve(true);
+      };
+      tx.onerror = () => {
+        dbInst.close();
+        resolve(false);
+      };
+    } catch {
+      dbInst.close();
+      resolve(false);
+    }
+  });
+}
+
+async function idbGetKey(uid) {
+  const dbInst = await openVaultIdb();
+  if (!dbInst) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = dbInst.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get(uid);
+      req.onsuccess = () => {
+        dbInst.close();
+        resolve(req.result || null);
+      };
+      req.onerror = () => {
+        dbInst.close();
+        resolve(null);
+      };
+    } catch {
+      dbInst.close();
+      resolve(null);
+    }
+  });
+}
+
+async function idbDeleteKey(uid) {
+  const dbInst = await openVaultIdb();
+  if (!dbInst) return;
+  await new Promise((resolve) => {
+    try {
+      const tx = dbInst.transaction(IDB_STORE, "readwrite");
+      if (uid) tx.objectStore(IDB_STORE).delete(uid);
+      else tx.objectStore(IDB_STORE).clear();
+      tx.oncomplete = () => {
+        dbInst.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        dbInst.close();
+        resolve();
+      };
+    } catch {
+      dbInst.close();
+      resolve();
+    }
+  });
+}
 
 function toBase64(bytes) {
   let binary = "";
@@ -130,27 +221,78 @@ async function decryptWithKey(cipherText, key) {
   return new TextDecoder().decode(plainBuf);
 }
 
-async function storeSessionKey(uid, key) {
+async function storeSessionKey(uid, key, { rememberDevice = true } = {}) {
   const raw = await window.crypto.subtle.exportKey("raw", key);
-  sessionStorage.setItem(vaultSessionKey(uid), toBase64(raw));
+  // Import a non-extractable copy so raw key bytes cannot be exported by JS from memory or IndexedDB
+  const nonExtractableKey = await window.crypto.subtle.importKey(
+    "raw",
+    raw,
+    { name: "AES-GCM" },
+    false,
+    ["encrypt", "decrypt"]
+  );
+  memoryKeyCache.set(uid, nonExtractableKey);
+
+  if (rememberDevice) {
+    const expiresAt = Date.now() + DEFAULT_REMEMBER_DAYS * 24 * 60 * 60 * 1000;
+    const saved = await idbPutKey(uid, nonExtractableKey, expiresAt);
+    try {
+      if (saved) sessionStorage.removeItem(vaultSessionKey(uid));
+      else sessionStorage.setItem(vaultSessionKey(uid), toBase64(raw));
+    } catch { /* ignore */ }
+  } else {
+    await idbDeleteKey(uid);
+    try {
+      sessionStorage.setItem(vaultSessionKey(uid), toBase64(raw));
+    } catch { /* ignore */ }
+  }
+}
+
+export async function restoreVaultSession(uid) {
+  if (!uid || typeof window === "undefined" || !window.crypto?.subtle) {
+    return { unlocked: false, expiresAt: null };
+  }
+  if (memoryKeyCache.has(uid)) {
+    return { unlocked: true, expiresAt: null };
+  }
+
+  // 1. Check 30-day IndexedDB non-extractable key
+  const record = await idbGetKey(uid);
+  if (record?.key && typeof record.expiresAt === "number") {
+    if (Date.now() < record.expiresAt) {
+      memoryKeyCache.set(uid, record.key);
+      return { unlocked: true, expiresAt: record.expiresAt };
+    }
+    await idbDeleteKey(uid);
+  }
+
+  // 2. Fallback: tab-only sessionStorage key (when user unchecked "Remember for 30 days")
+  const b64 = sessionStorage.getItem(vaultSessionKey(uid));
+  if (b64) {
+    try {
+      const raw = fromBase64(b64);
+      const imported = await window.crypto.subtle.importKey(
+        "raw",
+        raw,
+        { name: "AES-GCM" },
+        false,
+        ["encrypt", "decrypt"]
+      );
+      memoryKeyCache.set(uid, imported);
+      return { unlocked: true, expiresAt: null };
+    } catch {
+      return { unlocked: false, expiresAt: null };
+    }
+  }
+
+  return { unlocked: false, expiresAt: null };
 }
 
 async function getSessionKey(uid) {
   if (!uid || typeof window === "undefined" || !window.crypto?.subtle) return null;
-  const b64 = sessionStorage.getItem(vaultSessionKey(uid));
-  if (!b64) return null;
-  try {
-    const raw = fromBase64(b64);
-    return await window.crypto.subtle.importKey(
-      "raw",
-      raw,
-      { name: "AES-GCM" },
-      false,
-      ["encrypt", "decrypt"]
-    );
-  } catch {
-    return null;
-  }
+  if (memoryKeyCache.has(uid)) return memoryKeyCache.get(uid);
+  const restored = await restoreVaultSession(uid);
+  return restored.unlocked ? memoryKeyCache.get(uid) || null : null;
 }
 
 function readCachedVaultMeta(uid) {
@@ -213,18 +355,19 @@ export function isEncryptedValue(value) {
 
 export function isVaultUnlocked(uid) {
   if (!uid || typeof window === "undefined") return false;
-  return Boolean(sessionStorage.getItem(vaultSessionKey(uid)));
+  return memoryKeyCache.has(uid) || Boolean(sessionStorage.getItem(vaultSessionKey(uid)));
 }
 
 export async function getVaultStatus(uid) {
-  if (!uid) return { configured: false, unlocked: false, version: 0 };
-  const unlocked = isVaultUnlocked(uid);
+  if (!uid) return { configured: false, unlocked: false, version: 0, expiresAt: null };
+  const restored = await restoreVaultSession(uid);
   const meta = await fetchVaultMetadata(uid);
-  if (!meta) return { configured: false, unlocked, version: 0 };
+  if (!meta) return { configured: false, unlocked: restored.unlocked, version: 0, expiresAt: restored.expiresAt };
   return {
     configured: true,
-    unlocked,
+    unlocked: restored.unlocked,
     version: meta.vaultVersion === 2 ? 2 : 1,
+    expiresAt: restored.expiresAt,
   };
 }
 
@@ -237,7 +380,7 @@ export async function hasVaultConfigured(uid) {
  * Creates a brand-new independent Vault v2 with a dedicated Sanctuary Passphrase
  * (separate from the Firebase login password) and returns a one-time Recovery Key.
  */
-export async function setupVaultPassphrase(uid, passphrase) {
+export async function setupVaultPassphrase(uid, passphrase, { rememberDevice = true } = {}) {
   if (!uid || !passphrase || passphrase.length < 8) {
     throw new Error("Sanctuary passphrase must be at least 8 characters.");
   }
@@ -273,7 +416,7 @@ export async function setupVaultPassphrase(uid, passphrase) {
 
   await setDoc(doc(db, "users", uid), meta, { merge: true });
   writeCachedVaultMeta(uid, meta);
-  await storeSessionKey(uid, masterKey);
+  await storeSessionKey(uid, masterKey, { rememberDevice });
 
   return { ok: true, recoveryKey };
 }
@@ -281,7 +424,7 @@ export async function setupVaultPassphrase(uid, passphrase) {
 /**
  * Unlocks either a Vault v2 (wrapped master key) or a legacy v1 vault.
  */
-export async function unlockVaultWithPassphrase(uid, passphrase) {
+export async function unlockVaultWithPassphrase(uid, passphrase, { rememberDevice = true } = {}) {
   if (!uid || !passphrase) return false;
   const meta = await fetchVaultMetadata(uid);
   if (!meta) return false;
@@ -296,7 +439,7 @@ export async function unlockVaultWithPassphrase(uid, passphrase) {
       const verified = await decryptWithKey(meta.vaultCheck, masterKey);
       if (verified !== CHECK_PLAINTEXT) return false;
 
-      await storeSessionKey(uid, masterKey);
+      await storeSessionKey(uid, masterKey, { rememberDevice });
       return true;
     } catch {
       return false;
@@ -311,7 +454,7 @@ export async function unlockVaultWithPassphrase(uid, passphrase) {
     const key = await deriveLegacyV1Key(passphrase, uid);
     const decrypted = await decryptWithKey(meta.vaultCheck, key);
     if (decrypted !== CHECK_PLAINTEXT) return false;
-    await storeSessionKey(uid, key);
+    await storeSessionKey(uid, key, { rememberDevice });
     return true;
   } catch {
     return false;
@@ -322,7 +465,7 @@ export async function unlockVaultWithPassphrase(uid, passphrase) {
  * Recovers a Vault v2 using the one-time Recovery Key and sets a new Sanctuary Passphrase
  * without losing access to any existing encrypted entries. Rotates the Recovery Key.
  */
-export async function recoverVaultWithRecoveryKey(uid, recoveryKey, newPassphrase) {
+export async function recoverVaultWithRecoveryKey(uid, recoveryKey, newPassphrase, { rememberDevice = true } = {}) {
   if (!uid) throw new Error("You must be signed in to recover your vault.");
   if (!newPassphrase || newPassphrase.length < 8) {
     throw new Error("New sanctuary passphrase must be at least 8 characters.");
@@ -378,7 +521,7 @@ export async function recoverVaultWithRecoveryKey(uid, recoveryKey, newPassphras
 
   await setDoc(doc(db, "users", uid), updatedMeta, { merge: true });
   writeCachedVaultMeta(uid, updatedMeta);
-  await storeSessionKey(uid, masterKey);
+  await storeSessionKey(uid, masterKey, { rememberDevice });
 
   return { ok: true, recoveryKey: newRecoveryKey };
 }
@@ -428,6 +571,8 @@ export async function decryptText(value, uid) {
 
 export function lockVault(uid) {
   if (!uid || typeof window === "undefined") return;
+  memoryKeyCache.delete(uid);
+  idbDeleteKey(uid).catch(() => {});
   try {
     sessionStorage.removeItem(vaultSessionKey(uid));
   } catch {
@@ -436,6 +581,8 @@ export function lockVault(uid) {
 }
 
 export function clearLocalUserSession() {
+  memoryKeyCache.clear();
+  idbDeleteKey(null).catch(() => {});
   try {
     // Clear active vault keys and unsaved session drafts on sign-out,
     // while preserving account-scoped Ask QalbSense 30-day saved history.

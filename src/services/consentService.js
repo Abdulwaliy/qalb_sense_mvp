@@ -15,9 +15,9 @@ function getApiUrls(endpointPath) {
     : [`${REMOTE_API_URL}${endpointPath}`];
 }
 
-async function getAuthHeaders() {
+async function getAuthHeaders(forceRefresh = false) {
   const headers = { "Content-Type": "application/json" };
-  const token = await auth.currentUser?.getIdToken();
+  const token = await auth.currentUser?.getIdToken(forceRefresh);
   if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
 }
@@ -45,7 +45,7 @@ export async function getAiConsentStatus() {
 }
 
 export async function setAiConsent(granted) {
-  const headers = await getAuthHeaders();
+  const headers = await getAuthHeaders(true);
   const urls = getApiUrls("/api/consent");
   let lastError = null;
 

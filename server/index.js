@@ -29,7 +29,12 @@ import {
   matchVerifiedSunnah,
   verifySunnahEntry,
 } from "./sunnahService.js";
-import { getAdminFirestore, FieldValue, isFirebaseAdminConfigured } from "./firebaseAdmin.js";
+import {
+  checkFirebaseAdminHealth,
+  FieldValue,
+  getAdminFirestore,
+  isFirebaseAdminConfigured,
+} from "./firebaseAdmin.js";
 import {
   AI_CONSENT_VERSION,
   buildCorsOptions,
@@ -436,6 +441,7 @@ app.get("/", (req, res) => {
 });
 
 app.get("/health", (req, res) => {
+  const adminHealth = checkFirebaseAdminHealth();
   res.json({
     status: "ok",
     quranApiConfigured: isQuranApiConfigured(),
@@ -444,6 +450,8 @@ app.get("/health", (req, res) => {
     hadithDbConfigured: isHadithDbConfigured(),
     hadithCount: getHadithCount(),
     firebaseAdminConfigured: isFirebaseAdminConfigured(),
+    firebaseAdminReady: adminHealth.ready,
+    firebaseAdminError: adminHealth.error,
     abuseMetrics: getAbuseMetrics(),
   });
 });

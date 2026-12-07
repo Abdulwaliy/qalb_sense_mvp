@@ -193,6 +193,7 @@ export default function JournalStudio({ user }) {
   const [savingJournal, setSavingJournal] = useState(false);
   const [aiConsentOpen, setAiConsentOpen] = useState(false);
   const [savingConsent, setSavingConsent] = useState(false);
+  const [consentError, setConsentError] = useState("");
   const [toast, setToast] = useState(null);
   const aiConsentKey = `qalbsense_ai_consent_v1_${user?.uid || "guest"}`;
 
@@ -1142,11 +1143,33 @@ export default function JournalStudio({ user }) {
                   </Link>
                 </p>
 
+                {consentError && (
+                  <div
+                    role="alert"
+                    style={{
+                      marginBottom: 12,
+                      padding: "8px 10px",
+                      borderRadius: 10,
+                      background: "#fdf2f0",
+                      border: "1px solid #efc5be",
+                      color: "#b43225",
+                      fontSize: 12,
+                      lineHeight: 1.45,
+                      fontWeight: 600,
+                    }}
+                  >
+                    {consentError}
+                  </div>
+                )}
+
                 <div style={{ display: "flex", gap: 10 }}>
                   <button
                     type="button"
                     className="qalb-btn-secondary"
-                    onClick={() => setAiConsentOpen(false)}
+                    onClick={() => {
+                      setConsentError("");
+                      setAiConsentOpen(false);
+                    }}
                     style={{ flex: 1 }}
                   >
                     Cancel
@@ -1156,6 +1179,7 @@ export default function JournalStudio({ user }) {
                     className="qalb-btn-primary"
                     disabled={savingConsent}
                     onClick={async () => {
+                      setConsentError("");
                       setSavingConsent(true);
                       try {
                         await setAiConsent(true);
@@ -1165,7 +1189,7 @@ export default function JournalStudio({ user }) {
                         setAiConsentOpen(false);
                         handleReflection(true);
                       } catch (err) {
-                        showToast(err?.message || "Could not record AI consent", "amber");
+                        setConsentError(err?.message || "Could not record AI consent. Please try again.");
                       } finally {
                         setSavingConsent(false);
                       }

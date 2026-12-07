@@ -20,6 +20,7 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
   const [passphrase, setPassphrase] = useState("");
   const [confirmPassphrase, setConfirmPassphrase] = useState("");
   const [recoveryInput, setRecoveryInput] = useState("");
+  const [rememberDevice, setRememberDevice] = useState(true);
   const [issuedRecoveryKey, setIssuedRecoveryKey] = useState("");
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -28,7 +29,8 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
   useEffect(() => {
     if (!uid) return;
     let cancelled = false;
-    setUnlocked(isVaultUnlocked(uid));
+    const wasUnlocked = isVaultUnlocked(uid);
+    setUnlocked(wasUnlocked);
     setChecking(true);
     getVaultStatus(uid)
       .then((status) => {
@@ -37,6 +39,10 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
         setVaultVersion(status.version);
         setUnlocked(status.unlocked);
         setMode(status.configured ? "unlock" : "setup");
+        // If auto-restored from 30-day IndexedDB key on page load, notify parent to decrypt entries
+        if (!wasUnlocked && status.unlocked) {
+          onUnlocked?.();
+        }
       })
       .finally(() => {
         if (!cancelled) setChecking(false);
@@ -207,7 +213,7 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
       }
       setBusy(true);
       try {
-        const res = await setupVaultPassphrase(uid, passphrase);
+        const res = await setupVaultPassphrase(uid, passphrase, { rememberDevice });
         setConfigured(true);
         setVaultVersion(2);
         setUnlocked(true);
@@ -257,6 +263,15 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
             autoComplete="new-password"
             style={inputStyle}
           />
+          <label style={rememberLabelStyle}>
+            <input
+              type="checkbox"
+              checked={rememberDevice}
+              onChange={(e) => setRememberDevice(e.target.checked)}
+              style={{ accentColor: "#167754" }}
+            />
+            <span>Remember on this device for 30 days (uncheck on shared computers)</span>
+          </label>
           <button type="submit" disabled={busy} style={primaryBtnStyle(busy)}>
             {busy ? "Creating Vault…" : "Create Encrypted Vault"}
           </button>
@@ -289,7 +304,7 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
       }
       setBusy(true);
       try {
-        const res = await recoverVaultWithRecoveryKey(uid, recoveryInput, passphrase);
+        const res = await recoverVaultWithRecoveryKey(uid, recoveryInput, passphrase, { rememberDevice });
         setUnlocked(true);
         setRecoveryInput("");
         setPassphrase("");
@@ -380,7 +395,7 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
     }
     setBusy(true);
     try {
-      const ok = await unlockVaultWithPassphrase(uid, passphrase);
+      const ok = await unlockVaultWithPassphrase(uid, passphrase, { rememberDevice });
       if (!ok) {
         setError("Incorrect passphrase. Please try again.");
         setBusy(false);
@@ -441,6 +456,15 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
           {busy ? "…" : "Unlock"}
         </button>
       </div>
+      <label style={{ ...rememberLabelStyle, marginTop: 8, color: "#7a5b14" }}>
+        <input
+          type="checkbox"
+          checked={rememberDevice}
+          onChange={(e) => setRememberDevice(e.target.checked)}
+          style={{ accentColor: "#167754" }}
+        />
+        <span>Remember on this device for 30 days</span>
+      </label>
       {error && (
         <div style={{ marginTop: 8, fontSize: 11.5, color: "#b44332", fontWeight: 600 }}>
           {error}
@@ -480,4 +504,14 @@ const linkBtnStyle = {
   color: "#7a5b14",
   textDecoration: "underline",
   cursor: "pointer",
+};
+
+const rememberLabelStyle = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 6,
+  fontSize: 11.5,
+  color: "#3b594b",
+  cursor: "pointer",
+  userSelect: "none",
 };
