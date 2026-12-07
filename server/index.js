@@ -961,8 +961,7 @@ app.post("/api/reflection", requireFirebaseAuth, requireAiConsent, reflectionGua
     if (!ok || !content) {
       console.error("❌ AI API error or empty response:", result.data);
       return res.status(result.status || 502).json({
-        error: "AI reflection error",
-        details: result.data?.error?.message || "Model returned an empty reflection. Please try again.",
+        error: "Unable to generate a reflection right now. Please try again.",
       });
     }
 
@@ -1059,8 +1058,7 @@ app.post("/api/reflection", requireFirebaseAuth, requireAiConsent, reflectionGua
   } catch (err) {
     console.error("❌ Server Error:", err);
     return res.status(500).json({
-      error: "Reflection failed",
-      details: err.message,
+      error: "Unable to generate reflection right now. Please try again.",
     });
   }
 });
@@ -1193,9 +1191,9 @@ app.post("/api/weekly-digest", requireFirebaseAuth, requireAiConsent, weeklyDige
       },
     });
     if (!ok || !content) {
+      console.error("❌ Weekly digest provider error:", result.data);
       return res.status(result.status || 502).json({
-        error: "Failed to generate weekly digest",
-        details: result.data?.error?.message || "Empty response",
+        error: "Unable to generate weekly mirror right now. Please try again.",
       });
     }
 
@@ -1214,7 +1212,7 @@ app.post("/api/weekly-digest", requireFirebaseAuth, requireAiConsent, weeklyDige
     });
   } catch (err) {
     console.error("❌ Weekly digest error:", err);
-    return res.status(500).json({ error: "Weekly digest failed", details: err.message });
+    return res.status(500).json({ error: "Unable to generate weekly mirror right now." });
   }
 });
 
@@ -1239,7 +1237,7 @@ app.get("/api/sunnah/hadith", publicReadLimiter, async (req, res) => {
     return res.json(hadith);
   } catch (err) {
     console.error("❌ /api/sunnah/hadith error:", err.message);
-    return res.status(502).json({ error: "Failed to fetch hadith", details: err.message });
+    return res.status(502).json({ error: "Failed to fetch hadith." });
   }
 });
 
@@ -1252,7 +1250,7 @@ app.get("/api/sunnah/browse", publicReadLimiter, async (req, res) => {
     return res.json(data);
   } catch (err) {
     console.error("❌ /api/sunnah/browse error:", err.message);
-    return res.status(502).json({ error: "Failed to browse collection", details: err.message });
+    return res.status(502).json({ error: "Failed to browse collection." });
   }
 });
 
@@ -1466,9 +1464,9 @@ app.post("/api/sunnah-qa", requireFirebaseAuth, requireAiConsent, sunnahQaGuard,
     });
 
     if (!ok || !content) {
+      console.error("❌ /api/sunnah-qa provider error:", result.data);
       return res.status(result.status || 502).json({
-        error: "Could not generate answer",
-        details: result.data?.error?.message || "Empty response",
+        error: "Could not generate an answer right now. Please try again.",
       });
     }
 
@@ -1517,7 +1515,7 @@ app.post("/api/sunnah-qa", requireFirebaseAuth, requireAiConsent, sunnahQaGuard,
     });
   } catch (err) {
     console.error("❌ /api/sunnah-qa error:", err);
-    return res.status(500).json({ error: "Hadith Q&A failed", details: err.message });
+    return res.status(500).json({ error: "Could not answer your question right now. Please try again." });
   }
 });
 
@@ -1606,7 +1604,7 @@ app.post("/api/sunnah-qa/suggestions", requireFirebaseAuth, requireAiConsent, su
     return res.json({ suggestions });
   } catch (err) {
     console.error("❌ /api/sunnah-qa/suggestions error:", err);
-    return res.status(500).json({ error: "Suggestions failed", details: err.message });
+    return res.status(500).json({ error: "Unable to load suggestions right now." });
   }
 });
 
