@@ -8,139 +8,13 @@
 
 import { DISTRESS_ANCHOR_AYAH } from "./guardrails.js";
 
-export const COUNTRY_CRISIS_DIRECTORY = {
-  NG: {
-    name: "Nigeria",
-    lines: [
-      { label: "Nigeria Emergency Services", value: "Call 112" },
-      { label: "Nigeria Crisis Helplines", value: "https://findahelpline.com/countries/ng" },
-    ],
-  },
-  GB: {
-    name: "United Kingdom",
-    lines: [
-      { label: "UK Emergency / NHS", value: "Call 999 (emergency) or 111" },
-      { label: "Samaritans (24/7, free)", value: "Call 116 123" },
-      { label: "Shout Crisis Text", value: "Text SHOUT to 85258" },
-    ],
-  },
-  US: {
-    name: "United States",
-    lines: [
-      { label: "US 988 Lifeline (24/7, free)", value: "Call or text 988" },
-      { label: "US Emergency Services", value: "Call 911" },
-    ],
-  },
-  CA: {
-    name: "Canada",
-    lines: [
-      { label: "Canada 988 Helpline (24/7, free)", value: "Call or text 988" },
-      { label: "Canada Emergency Services", value: "Call 911" },
-    ],
-  },
-  MY: {
-    name: "Malaysia",
-    lines: [
-      { label: "Talian HEAL (Malaysia)", value: "Call 15555" },
-      { label: "Befrienders KL (24/7)", value: "Call 03-7627 2929" },
-      { label: "Malaysia Emergency", value: "Call 999" },
-    ],
-  },
-  ID: {
-    name: "Indonesia",
-    lines: [
-      { label: "Indonesia Emergency", value: "Call 112" },
-      { label: "Kemenkes Healing119", value: "Call 119 (ext. 8)" },
-    ],
-  },
-  PK: {
-    name: "Pakistan",
-    lines: [
-      { label: "Pakistan Emergency / Rescue", value: "Call 15 or 1122" },
-      { label: "Umang Mental Health Helpline", value: "Call 0311 7786264" },
-    ],
-  },
-  IN: {
-    name: "India",
-    lines: [
-      { label: "India Tele-MANAS (24/7)", value: "Call 14416 or 1-800-891-4416" },
-      { label: "India Emergency", value: "Call 112" },
-    ],
-  },
-  AE: {
-    name: "United Arab Emirates",
-    lines: [
-      { label: "UAE National Mental Support Line", value: "Call 800-HOPE (800 4673)" },
-      { label: "UAE Emergency", value: "Call 999" },
-    ],
-  },
-  SA: {
-    name: "Saudi Arabia",
-    lines: [
-      { label: "Saudi National Mental Health Line", value: "Call 920033360" },
-      { label: "Saudi Emergency", value: "Call 911 or 997" },
-    ],
-  },
-  EG: {
-    name: "Egypt",
-    lines: [
-      { label: "Egypt Mental Health Hotline", value: "Call 16328" },
-      { label: "Egypt Emergency", value: "Call 122 or 123" },
-    ],
-  },
-  ZA: {
-    name: "South Africa",
-    lines: [
-      { label: "SADAG Suicide Crisis Line (24/7)", value: "Call 0800 567 567" },
-      { label: "South Africa Emergency", value: "Call 10111 or 112" },
-    ],
-  },
-  AU: {
-    name: "Australia",
-    lines: [
-      { label: "Lifeline Australia (24/7)", value: "Call 13 11 14" },
-      { label: "Australia Emergency", value: "Call 000" },
-    ],
-  },
-  FR: {
-    name: "France",
-    lines: [
-      { label: "France Prévention Suicide (24/7)", value: "Call 3114" },
-      { label: "France Emergency", value: "Call 112 or 15" },
-    ],
-  },
-  DE: {
-    name: "Germany",
-    lines: [
-      { label: "TelefonSeelsorge (24/7, free)", value: "Call 0800 111 0 111" },
-      { label: "Germany Emergency", value: "Call 112" },
-    ],
-  },
-  TR: {
-    name: "Türkiye",
-    lines: [
-      { label: "Türkiye Emergency", value: "Call 112" },
-      { label: "Türkiye Support Directory", value: "https://findahelpline.com/countries/tr" },
-    ],
-  },
-};
-
 export const CRISIS_RESOURCES = [
-  { label: "US & Canada (988 Lifeline)", value: "Call or text 988 (24/7, free, confidential)" },
-  { label: "UK (Emergency / NHS)", value: "Call 999 for emergencies, or 111 / Samaritans 116 123" },
-  { label: "International Emergency", value: "Call 112 or your local emergency number" },
-  { label: "Worldwide Crisis Lines", value: "https://findahelpline.com" },
+  { label: "Immediate Danger", value: "Contact your local emergency services right away" },
+  {
+    label: "Find a Local Crisis Helpline (170+ countries, free & confidential)",
+    value: "https://findahelpline.com",
+  },
 ];
-
-export function getCrisisResourcesForCountry(countryCode = "") {
-  const code = String(countryCode || "").trim().toUpperCase();
-  const local = COUNTRY_CRISIS_DIRECTORY[code];
-  if (!local) return CRISIS_RESOURCES;
-  return [
-    ...local.lines,
-    { label: "Worldwide Crisis Lines", value: "https://findahelpline.com" },
-  ];
-}
 
 // Normalize text while preserving Arabic/Unicode script and collapsing repeated typo letters
 function normalizeForSafety(raw = "") {
@@ -251,8 +125,8 @@ export function assessCrisisRisk(rawText = "") {
   return { tier: "ordinary", bypassModel: false, matchedRule: null };
 }
 
-export function buildDeterministicCrisisResponse(tier, countryCode = "") {
-  const resources = getCrisisResourcesForCountry(countryCode);
+export function buildDeterministicCrisisResponse(tier) {
+  const resources = CRISIS_RESOURCES;
   const bulletLines = resources.map((r) => `• ${r.label}: ${r.value}`).join("\n");
 
   if (tier === "imminent_danger") {
@@ -310,4 +184,4 @@ export function buildDeterministicCrisisResponse(tier, countryCode = "") {
 }
 
 export const SIGNIFICANT_DISTRESS_SUPPORT_FOOTER =
-  "You do not have to carry this weight alone. Alongside turning to Allah in Du'a (supplication), please consider speaking with a trusted loved one, local imam, or qualified counselor — and if things ever feel overwhelming, free confidential support is available worldwide at https://findahelpline.com (or 988 in the US/Canada).";
+  "You do not have to carry this weight alone. Alongside turning to Allah in Du'a (supplication), please consider speaking with a trusted loved one, local imam, or qualified counselor — and if things ever feel overwhelming, free confidential support is available worldwide at https://findahelpline.com.";

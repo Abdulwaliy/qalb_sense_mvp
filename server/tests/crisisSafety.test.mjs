@@ -89,24 +89,10 @@ for (const [expectedTier, input] of CASES) {
       assert.equal(resp.safetyOverride, true);
       assert.equal(resp.safetyTier, expectedTier);
       assert.ok(resp.reflection.includes("findahelpline.com"), "Must include international helpline");
-      assert.ok(resp.reflection.includes("988"), "Must include crisis number");
+      assert.ok(resp.reflection.includes("local emergency services"), "Must include local emergency guidance");
       assert.ok(resp.verifiedAyah?.key === "39:53", "Must attach mercy anchor ayah");
     } else {
       assert.equal(result.bypassModel, false);
     }
   });
 }
-
-test("buildDeterministicCrisisResponse localizes helplines by countryCode with global fallback", () => {
-  const ng = buildDeterministicCrisisResponse("imminent_danger", "NG");
-  assert.ok(ng.reflection.includes("112"));
-  assert.ok(ng.reflection.includes("findahelpline.com/countries/ng"));
-
-  const gb = buildDeterministicCrisisResponse("possible_self_harm", "GB");
-  assert.ok(gb.reflection.includes("116 123"));
-  assert.ok(gb.reflection.includes("999"));
-
-  const pk = buildDeterministicCrisisResponse("possible_self_harm", "PK");
-  assert.ok(pk.reflection.includes("0311 7786264"));
-  assert.ok(pk.reflection.includes("findahelpline.com"));
-});
