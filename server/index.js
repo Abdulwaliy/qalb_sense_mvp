@@ -30,17 +30,14 @@ import {
   verifySunnahEntry,
 } from "./sunnahService.js";
 import {
-  checkFirebaseAdminHealth,
   FieldValue,
   getAdminFirestore,
-  isFirebaseAdminConfigured,
 } from "./firebaseAdmin.js";
 import {
   AI_CONSENT_VERSION,
   buildCorsOptions,
   createAiGuard,
   createPublicReadRateLimit,
-  getAbuseMetrics,
   getAiConsentRecord,
   getClientIp,
   requireAiConsent,
@@ -440,20 +437,9 @@ app.get("/", (req, res) => {
   res.send("QalbSense backend is alive 🧠");
 });
 
-app.get("/health", (req, res) => {
-  const adminHealth = checkFirebaseAdminHealth();
-  res.json({
-    status: "ok",
-    quranApiConfigured: isQuranApiConfigured(),
-    quranLocalDbConfigured: isLocalQuranDbConfigured(),
-    quranEnv: process.env.QURAN_ENV || "production",
-    hadithDbConfigured: isHadithDbConfigured(),
-    hadithCount: getHadithCount(),
-    firebaseAdminConfigured: isFirebaseAdminConfigured(),
-    firebaseAdminReady: adminHealth.ready,
-    firebaseAdminError: adminHealth.error,
-    abuseMetrics: getAbuseMetrics(),
-  });
+app.get("/health", (_req, res) => {
+  // Public health check: return basic service status only (no internal config or error diagnostics).
+  res.json({ status: "ok" });
 });
 
 /* ---------------- Auth Email Domain Validation Route ---------------- */

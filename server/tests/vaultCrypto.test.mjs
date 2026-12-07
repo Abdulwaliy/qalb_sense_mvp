@@ -239,3 +239,47 @@ test("Legacy v1 vault fails closed if vaultCheck is missing and unlocks if valid
   assert.equal(await vault.unlockVault("uid-legacy-ok", "LegacyPass123"), true);
   assert.equal(await vault.decryptText(legacyEntry, "uid-legacy-ok"), "Old v1 entry");
 });
+
+test("Sign-out clears active vault key & drafts while preserving encrypted Firestore history on sign-in", async () => {
+  const vault = createVaultHarness();
+  await vault.setupVault("uid-signout", "PeacefulHeart#99");
+
+  // Save encrypted journal + unsaved draft
+  const savedJournalCipher = await vault.encryptText("Protected reflection before sign-out", "uid-signout");
+  vault.sessionStore.set("qalbsense_journal_draft_uid-signout", "Unsaved draft text");
+
+  // Simulate sign-out: clears vault key & unsaved draft, does NOT delete encrypted Firestore record
+  vault.lock("uid-signout");
+  vault.sessionStore.delete("qalbsense_journal_draft_uid-signout");
+
+  assert.equal(vault.sessionStore.has("qalbsense_vault_key_uid-signout"), false);
+  assert.equal(vault.sessionStore.has("qalbsense_journal_draft_uid-signout"), false);
+  assert.equal(await vault.decryptText(savedJournalCipher, "uid-signout"), "🔒 Locked");
+
+  // Sign back in and unlock vault -> encrypted history is completely intact and readable
+  assert.equal(await vault.unlockVault("uid-signout", "PeacefulHeart#99"), true);
+  assert.equal(await vault.decryptText(savedJournalCipher, "uid-signout"), "Protected reflection before sign-out");
+});
+
+test("30-day remembered vault expires cleanly and remains recoverable via recovery key", async () => {
+  const vault = createVaultHarness();
+  const { recoveryKey } = await vault.setupVault("uid-30d", "InitialPass#2026");
+  const savedCipher = await vault.encryptText("Entry from day 1", "uid-30d");
+
+  // Simulate 30-day remembered IndexedDB record
+  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+  let remembered = { expiresAt: Date.now() + THIRTY_DAYS_MS, active: true };
+  assert.equal(Date.now() < remembered.expiresAt, true);
+
+  // Simulate day 31: remembered device key expired -> vault locks
+  remembered = { expiresAt: Date.now() - 1000, active: false };
+  if (Date.now() >= remembered.expiresAt) {
+    vault.lock("uid-30d");
+  }
+  await assert.rejects(() => vault.encryptText("Blocked after expiry", "uid-30d"), (err) => err.code === "VAULT_LOCKED");
+
+  // User forgot passphrase after 30 days -> recovers with recovery key & sets new passphrase
+  const { recoveryKey: nextRecovery } = await vault.recoverVault("uid-30d", recoveryKey, "FreshPass#Month2");
+  assert.notEqual(nextRecovery, recoveryKey);
+  assert.equal(await vault.decryptText(savedCipher, "uid-30d"), "Entry from day 1");
+});

@@ -2,6 +2,30 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Validates actual AES-256-GCM ciphertext format ("enc:v1:<16-char-iv-b64>:<ciphertext-b64>")
+    // so a client cannot bypass encryption by submitting plaintext with encrypted: true.
+    function isEncV1(val) {
+      return val is string
+        && val.matches('^enc:v1:[A-Za-z0-9+/=]{16}:[A-Za-z0-9+/=]{20,}$');
+    }
+
+    function isEmptyOrEncV1(val) {
+      return val == '' || isEncV1(val);
+    }
+
+    function isBlogAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     match /waitlist/{emailId} {
       // Waitlist signups & feedback are handled exclusively by the trusted backend (firebase-admin).
       allow read: if isBlogAdmin();
@@ -9,10 +33,9 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if isOwner(uid);
       // Clients may only write vault metadata; aiConsent is written exclusively by the trusted backend.
-      allow create, update: if request.auth != null
-                            && request.auth.uid == uid
+      allow create, update: if isOwner(uid)
                             && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly([
                                  'vaultVersion',
                                  'vaultKdfIterations',
@@ -26,11 +49,23 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /journals/{docId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId)
+                    && request.resource.data.encrypted == true
+                    && isEncV1(request.resource.data.content)
+                    && (!('reflection' in request.resource.data) || isEmptyOrEncV1(request.resource.data.reflection));
+      allow update: if false;
+    }
+
     match /reflections/{docId} {
-      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update: if request.auth != null
-                    && resource.data.userId == request.auth.uid
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId)
+                    && request.resource.data.encrypted == true
+                    && isEncV1(request.resource.data.text)
+                    && (!('journalContent' in request.resource.data) || isEmptyOrEncV1(request.resource.data.journalContent))
+                    && (!('mood' in request.resource.data) || isEmptyOrEncV1(request.resource.data.mood));
+      allow update: if isOwner(resource.data.userId)
                     && request.resource.data.userId == resource.data.userId
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                          'bookmarked',
@@ -40,26 +75,16 @@ service cloud.firestore {
                        ]);
     }
 
-    match /journals/{docId} {
-      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update: if false;
-    }
-
-    match /askHistory/{docId} {
-      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null
-                    && request.resource.data.userId == request.auth.uid
-                    && request.resource.data.encrypted == true;
-      allow update: if false;
-    }
-
     match /moods/{docId} {
-      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update: if request.auth != null
-                    && resource.data.userId == request.auth.uid
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId)
+                    && request.resource.data.encrypted == true
+                    && isEncV1(request.resource.data.mood)
+                    && (!('note' in request.resource.data) || isEmptyOrEncV1(request.resource.data.note));
+      allow update: if isOwner(resource.data.userId)
                     && request.resource.data.userId == resource.data.userId
+                    && request.resource.data.encrypted == true
+                    && (!('note' in request.resource.data) || isEmptyOrEncV1(request.resource.data.note))
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                          'note',
                          'encrypted',
@@ -67,13 +92,18 @@ service cloud.firestore {
                        ]);
     }
 
-    function isBlogAdmin() {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    match /askHistory/{docId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId)
+                    && request.resource.data.encrypted == true
+                    && isEncV1(request.resource.data.question)
+                    && (!('answer' in request.resource.data) || isEmptyOrEncV1(request.resource.data.answer))
+                    && isEncV1(request.resource.data.meta);
+      allow update: if false;
     }
 
     match /admins/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if isOwner(uid);
       allow write: if false;
     }
 
@@ -83,10 +113,9 @@ service cloud.firestore {
     }
 
     match /blogReads/{docId} {
-      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update: if request.auth != null
-                    && resource.data.userId == request.auth.uid
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId)
                     && request.resource.data.userId == resource.data.userId
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                          'slug',
@@ -98,11 +127,18 @@ service cloud.firestore {
     }
 
     match /weeklyDigests/{docId} {
-      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update: if request.auth != null
-                    && resource.data.userId == request.auth.uid
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId)
+                    && request.resource.data.encrypted == true
+                    && isEncV1(request.resource.data.summary)
+                    && (!('sunnahQAWrap' in request.resource.data) || isEmptyOrEncV1(request.resource.data.sunnahQAWrap))
+                    && isEncV1(request.resource.data.encryptedTopMoods);
+      allow update: if isOwner(resource.data.userId)
                     && request.resource.data.userId == resource.data.userId
+                    && request.resource.data.encrypted == true
+                    && isEncV1(request.resource.data.summary)
+                    && (!('sunnahQAWrap' in request.resource.data) || isEmptyOrEncV1(request.resource.data.sunnahQAWrap))
+                    && isEncV1(request.resource.data.encryptedTopMoods)
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                          'weekKey',
                          'summary',
