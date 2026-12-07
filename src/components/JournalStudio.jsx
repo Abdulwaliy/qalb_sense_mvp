@@ -756,9 +756,9 @@ export default function JournalStudio({ user }) {
                 color: "#6b7e73",
               }}
             >
-              <strong>Save only</strong> stays encrypted in your vault (no AI).{" "}
-              <strong>Reflect</strong> sends this entry over HTTPS to our AI provider (Groq/Gemini)
-              for Qur’ān &amp; Sunnah guidance — avoid full names or sensitive IDs.{" "}
+              <strong>Save only</strong> stays private with no AI.{" "}
+              <strong>Reflect</strong> uses AI for Qur’ān &amp; Sunnah guidance — avoid sharing full
+              names or sensitive personal details.{" "}
               <Link to="/privacy" style={{ color: "#167754", fontWeight: 600, textDecoration: "none" }}>
                 Privacy policy
               </Link>
@@ -1120,14 +1120,12 @@ export default function JournalStudio({ user }) {
                 </h3>
 
                 <p style={{ margin: "0 0 10px", fontSize: 13.5, lineHeight: 1.6, color: "#42594e" }}>
-                  Your saved journals are encrypted in your browser (AES-256-GCM) before storage in
-                  Cloud Firestore.
+                  Your saved journals are encrypted before they are stored.
                 </p>
                 <p style={{ margin: "0 0 10px", fontSize: 13.5, lineHeight: 1.6, color: "#42594e" }}>
-                  When you tap <strong>Reflect</strong>, this journal text is sent over HTTPS to
-                  QalbSense’s backend and our AI provider (<strong>Groq</strong> or{" "}
-                  <strong>Google Gemini</strong>) solely to generate Qur’ān &amp; Sunnah guidance.
-                  Both your entry and reflection are then encrypted locally before saving.
+                  When you tap <strong>Reflect</strong>, this entry is processed by our AI partners
+                  solely to offer Qur’ān &amp; Sunnah guidance. Both your entry and reflection are
+                  then encrypted before saving.
                 </p>
                 <p style={{ margin: "0 0 16px", fontSize: 12.5, lineHeight: 1.55, color: "#5e7569" }}>
                   Prefer never to send text to AI? Use <strong>Save only</strong> anytime.{" "}

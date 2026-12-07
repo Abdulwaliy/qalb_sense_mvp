@@ -398,9 +398,9 @@ function LandingPage() {
         <div className="landing-trust-grid">
           <article>
             <span>01</span>
-            <h3>Encrypted at Rest, Clear on AI</h3>
+            <h3>Private Storage, Optional AI</h3>
             <p>
-              Saved moods, journals, reflections, and weekly summaries are encrypted in your browser (AES-256-GCM) before storage. When you choose AI features like Reflect or Ask QalbSense, only that request’s text is sent over HTTPS to our backend and AI provider to generate your response.
+              Your saved moods, journals, and reflections are encrypted before they’re stored. AI features like Reflect and Ask QalbSense are always optional — when you use them, only that entry is processed to generate your guidance.
             </p>
           </article>
           <article>

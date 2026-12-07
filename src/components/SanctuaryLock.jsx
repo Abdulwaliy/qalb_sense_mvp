@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
   getVaultStatus,
@@ -15,6 +16,7 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
   const [vaultVersion, setVaultVersion] = useState(0);
   const [unlocked, setUnlocked] = useState(() => isVaultUnlocked(uid));
   const [checking, setChecking] = useState(true);
+  const [dismissed, setDismissed] = useState(false);
 
   const [mode, setMode] = useState("unlock"); // "unlock" | "recover" | "setup"
   const [passphrase, setPassphrase] = useState("");
@@ -39,7 +41,6 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
         setVaultVersion(status.version);
         setUnlocked(status.unlocked);
         setMode(status.configured ? "unlock" : "setup");
-        // If auto-restored from 30-day IndexedDB key on page load, notify parent to decrypt entries
         if (!wasUnlocked && status.unlocked) {
           onUnlocked?.();
         }
@@ -50,101 +51,96 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
     return () => {
       cancelled = true;
     };
-  }, [uid]);
+  }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!uid || checking) return null;
 
-  // One-time Recovery Key confirmation card (shown right after vault setup or recovery)
+  // 1. One-time Recovery Key modal overlay (shown right after vault setup or recovery)
   if (issuedRecoveryKey) {
-    return (
-      <div
-        style={{
-          margin: "0 20px 14px",
-          padding: "16px 18px",
-          borderRadius: 16,
-          background: "#eef6f0",
-          border: "1.5px solid #167754",
-          color: "#123825",
-        }}
-      >
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-          🔑 Save Your One-Time Recovery Key
-        </div>
-        <p style={{ margin: "0 0 10px", fontSize: 12, lineHeight: 1.55, color: "#2d4c3e" }}>
-          Your Sanctuary Passphrase is separate from your login password. Save this recovery key in
-          a safe place (like a password manager) — if you ever forget your passphrase, this key lets
-          you restore access to all your encrypted entries.
-        </p>
-        <div
-          style={{
-            padding: "10px 12px",
-            borderRadius: 10,
-            background: "#ffffff",
-            border: "1px dashed #167754",
-            fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-            fontSize: 13,
-            fontWeight: 700,
-            letterSpacing: "0.04em",
-            textAlign: "center",
-            color: "#0b281a",
-            marginBottom: 10,
-            wordBreak: "break-all",
-          }}
-        >
-          {issuedRecoveryKey}
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(issuedRecoveryKey);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              } catch {
-                // fallback if clipboard unavailable
-              }
-            }}
+    return createPortal(
+      <div role="dialog" aria-modal="true" aria-label="Save your recovery key" style={overlayBackdropStyle}>
+        <div style={overlayCardStyle}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "#123825", marginBottom: 6 }}>
+            🔑 Save Your One-Time Recovery Key
+          </div>
+          <p style={{ margin: "0 0 12px", fontSize: 13, lineHeight: 1.6, color: "#355344" }}>
+            Your Sanctuary Passphrase is separate from your login password. Save this recovery key
+            in a safe place (like a password manager) — if you ever forget your passphrase, this
+            key restores access to all your encrypted entries.
+          </p>
+          <div
             style={{
-              flex: 1,
-              padding: "8px 12px",
-              borderRadius: 10,
-              border: "1px solid #167754",
-              background: "#ffffff",
-              color: "#167754",
-              fontSize: 12,
+              padding: "12px 14px",
+              borderRadius: 12,
+              background: "#eef6f0",
+              border: "1.5px dashed #167754",
+              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+              fontSize: 13.5,
               fontWeight: 700,
-              cursor: "pointer",
+              letterSpacing: "0.04em",
+              textAlign: "center",
+              color: "#0b281a",
+              marginBottom: 14,
+              wordBreak: "break-all",
             }}
           >
-            {copied ? "Copied ✓" : "Copy Recovery Key"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setIssuedRecoveryKey("");
-              onUnlocked?.();
-            }}
-            style={{
-              flex: 1.3,
-              padding: "8px 12px",
-              borderRadius: 10,
-              border: "none",
-              background: "#167754",
-              color: "#ffffff",
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            I’ve saved it — Continue
-          </button>
+            {issuedRecoveryKey}
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(issuedRecoveryKey);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                } catch {
+                  // ignore clipboard failure
+                }
+              }}
+              style={{
+                flex: 1,
+                padding: "10px 14px",
+                borderRadius: 12,
+                border: "1px solid #167754",
+                background: "#ffffff",
+                color: "#167754",
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              {copied ? "Copied ✓" : "Copy Key"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIssuedRecoveryKey("");
+                setDismissed(false);
+                onUnlocked?.();
+              }}
+              style={{
+                flex: 1.4,
+                padding: "10px 14px",
+                borderRadius: 12,
+                border: "none",
+                background: "#167754",
+                color: "#ffffff",
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              I’ve saved it — Continue
+            </button>
+          </div>
         </div>
-      </div>
+      </div>,
+      document.body
     );
   }
 
-  // Unlocked status bar
+  // 2. Unlocked: quiet status pill at the base of the page (no overlay for 30 days)
   if (unlocked) {
     return (
       <div
@@ -164,7 +160,7 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
           fontWeight: 600,
         }}
       >
-        <span>🔒 Storage encrypted (AES-256)</span>
+        <span>🔒 Vault encrypted</span>
         <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
           <Link
             to="/privacy"
@@ -177,6 +173,7 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
             onClick={() => {
               lockVault(uid);
               setUnlocked(false);
+              setDismissed(false);
               setMode("unlock");
               onLocked?.();
             }}
@@ -198,7 +195,47 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
     );
   }
 
-  // Setup mode: first-time dedicated Sanctuary Passphrase
+  // 3. If user temporarily dismissed the overlay, show a compact reopen bar at the base of the page
+  if (dismissed) {
+    return (
+      <div
+        style={{
+          margin: "0 20px 12px",
+          padding: "8px 14px",
+          borderRadius: 12,
+          background: "#fdf8ec",
+          border: "1px solid #eed9a8",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          fontSize: 11.5,
+          color: "#7a5b14",
+          fontWeight: 600,
+        }}
+      >
+        <span>🔒 Sanctuary Vault locked</span>
+        <button
+          type="button"
+          onClick={() => setDismissed(false)}
+          style={{
+            border: "none",
+            background: "#167754",
+            color: "#ffffff",
+            borderRadius: 999,
+            padding: "4px 12px",
+            fontSize: 11,
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+        >
+          {configured ? "Unlock Vault" : "Set Up Vault"}
+        </button>
+      </div>
+    );
+  }
+
+  // 4. First-time Setup overlay
   if (!configured || mode === "setup") {
     const handleSetup = async (e) => {
       e.preventDefault();
@@ -227,65 +264,61 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
       }
     };
 
-    return (
-      <form
-        onSubmit={handleSetup}
-        style={{
-          margin: "0 20px 14px",
-          padding: "14px 16px",
-          borderRadius: 16,
-          background: "#f4f9f5",
-          border: "1px solid #cfe3d3",
-        }}
-      >
-        <div style={{ fontSize: 12.5, fontWeight: 700, color: "#144730", marginBottom: 4 }}>
-          🔐 Set Up Your Sanctuary Vault Passphrase
-        </div>
-        <p style={{ margin: "0 0 10px", fontSize: 11.5, lineHeight: 1.5, color: "#3b594b" }}>
-          Create a dedicated passphrase (separate from your login password) to encrypt your
-          journals, moods, and reflections on this device before saving. You’ll receive a recovery
-          key next.
-        </p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <input
-            type="password"
-            value={passphrase}
-            onChange={(e) => setPassphrase(e.target.value)}
-            placeholder="New sanctuary passphrase (min 8 characters)…"
-            autoComplete="new-password"
-            style={inputStyle}
-          />
-          <input
-            type="password"
-            value={confirmPassphrase}
-            onChange={(e) => setConfirmPassphrase(e.target.value)}
-            placeholder="Confirm sanctuary passphrase…"
-            autoComplete="new-password"
-            style={inputStyle}
-          />
-          <label style={rememberLabelStyle}>
-            <input
-              type="checkbox"
-              checked={rememberDevice}
-              onChange={(e) => setRememberDevice(e.target.checked)}
-              style={{ accentColor: "#167754" }}
-            />
-            <span>Remember on this device for 30 days (uncheck on shared computers)</span>
-          </label>
-          <button type="submit" disabled={busy} style={primaryBtnStyle(busy)}>
-            {busy ? "Creating Vault…" : "Create Encrypted Vault"}
-          </button>
-        </div>
-        {error && (
-          <div style={{ marginTop: 8, fontSize: 11.5, color: "#b44332", fontWeight: 600 }}>
-            {error}
+    return createPortal(
+      <div role="dialog" aria-modal="true" aria-label="Set up Sanctuary Vault" style={overlayBackdropStyle}>
+        <form onSubmit={handleSetup} style={overlayCardStyle}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <span style={badgeStyle}>Sanctuary Vault</span>
+            <button type="button" aria-label="Dismiss for now" onClick={() => setDismissed(true)} style={closeBtnStyle}>
+              ✕
+            </button>
           </div>
-        )}
-      </form>
+          <h3 style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 700, color: "#0d2419" }}>
+            Set Up Your Vault Passphrase
+          </h3>
+          <p style={{ margin: "0 0 14px", fontSize: 13, lineHeight: 1.55, color: "#42594e" }}>
+            Create a private passphrase (separate from your login password) to encrypt your
+            journals and reflections on this device. You’ll only enter it once every 30 days.
+          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <input
+              type="password"
+              value={passphrase}
+              onChange={(e) => setPassphrase(e.target.value)}
+              placeholder="New sanctuary passphrase (min 8 characters)…"
+              autoComplete="new-password"
+              autoFocus
+              style={inputStyle}
+            />
+            <input
+              type="password"
+              value={confirmPassphrase}
+              onChange={(e) => setConfirmPassphrase(e.target.value)}
+              placeholder="Confirm sanctuary passphrase…"
+              autoComplete="new-password"
+              style={inputStyle}
+            />
+            <label style={rememberLabelStyle}>
+              <input
+                type="checkbox"
+                checked={rememberDevice}
+                onChange={(e) => setRememberDevice(e.target.checked)}
+                style={{ accentColor: "#167754" }}
+              />
+              <span>Remember on this device for 30 days (uncheck on shared computers)</span>
+            </label>
+            {error && <div style={errorStyle}>{error}</div>}
+            <button type="submit" disabled={busy} style={primaryBtnStyle(busy)}>
+              {busy ? "Creating Vault…" : "Create Encrypted Vault"}
+            </button>
+          </div>
+        </form>
+      </div>,
+      document.body
     );
   }
 
-  // Recovery mode (Vault v2 only)
+  // 5. Recovery overlay (Vault v2)
   if (mode === "recover") {
     const handleRecover = async (e) => {
       e.preventDefault();
@@ -318,74 +351,77 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
       }
     };
 
-    return (
-      <form
-        onSubmit={handleRecover}
-        style={{
-          margin: "0 20px 14px",
-          padding: "14px 16px",
-          borderRadius: 16,
-          background: "#fdf8ec",
-          border: "1px solid #eed9a8",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: "#7a5b14" }}>
-            🔑 Recover Sanctuary Vault
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setError("");
-              setMode("unlock");
-            }}
-            style={linkBtnStyle}
-          >
-            Back to unlock
-          </button>
-        </div>
-        <p style={{ margin: "0 0 10px", fontSize: 11.5, lineHeight: 1.5, color: "#7a5b14" }}>
-          Enter your saved recovery key and choose a new Sanctuary Passphrase. All existing
-          encrypted entries will remain intact.
-        </p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <input
-            type="text"
-            value={recoveryInput}
-            onChange={(e) => setRecoveryInput(e.target.value)}
-            placeholder="QALB-XXXXX-XXXXX-XXXXX-XXXXX"
-            style={{ ...inputStyle, fontFamily: "ui-monospace, monospace" }}
-          />
-          <input
-            type="password"
-            value={passphrase}
-            onChange={(e) => setPassphrase(e.target.value)}
-            placeholder="New sanctuary passphrase (min 8 chars)…"
-            autoComplete="new-password"
-            style={inputStyle}
-          />
-          <input
-            type="password"
-            value={confirmPassphrase}
-            onChange={(e) => setConfirmPassphrase(e.target.value)}
-            placeholder="Confirm new passphrase…"
-            autoComplete="new-password"
-            style={inputStyle}
-          />
-          <button type="submit" disabled={busy} style={primaryBtnStyle(busy)}>
-            {busy ? "Recovering…" : "Recover & Set New Passphrase"}
-          </button>
-        </div>
-        {error && (
-          <div style={{ marginTop: 8, fontSize: 11.5, color: "#b44332", fontWeight: 600 }}>
-            {error}
+    return createPortal(
+      <div role="dialog" aria-modal="true" aria-label="Recover Sanctuary Vault" style={overlayBackdropStyle}>
+        <form onSubmit={handleRecover} style={overlayCardStyle}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setMode("unlock");
+              }}
+              style={linkBtnStyle}
+            >
+              ← Back to unlock
+            </button>
+            <button type="button" aria-label="Dismiss for now" onClick={() => setDismissed(true)} style={closeBtnStyle}>
+              ✕
+            </button>
           </div>
-        )}
-      </form>
+          <h3 style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 700, color: "#0d2419" }}>
+            Recover Sanctuary Vault
+          </h3>
+          <p style={{ margin: "0 0 14px", fontSize: 13, lineHeight: 1.55, color: "#42594e" }}>
+            Enter your saved recovery key and choose a new Sanctuary Passphrase. All existing
+            encrypted entries remain intact.
+          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <input
+              type="text"
+              value={recoveryInput}
+              onChange={(e) => setRecoveryInput(e.target.value)}
+              placeholder="QALB-XXXXX-XXXXX-XXXXX-XXXXX"
+              autoFocus
+              style={{ ...inputStyle, fontFamily: "ui-monospace, monospace" }}
+            />
+            <input
+              type="password"
+              value={passphrase}
+              onChange={(e) => setPassphrase(e.target.value)}
+              placeholder="New sanctuary passphrase (min 8 chars)…"
+              autoComplete="new-password"
+              style={inputStyle}
+            />
+            <input
+              type="password"
+              value={confirmPassphrase}
+              onChange={(e) => setConfirmPassphrase(e.target.value)}
+              placeholder="Confirm new passphrase…"
+              autoComplete="new-password"
+              style={inputStyle}
+            />
+            <label style={rememberLabelStyle}>
+              <input
+                type="checkbox"
+                checked={rememberDevice}
+                onChange={(e) => setRememberDevice(e.target.checked)}
+                style={{ accentColor: "#167754" }}
+              />
+              <span>Remember on this device for 30 days</span>
+            </label>
+            {error && <div style={errorStyle}>{error}</div>}
+            <button type="submit" disabled={busy} style={primaryBtnStyle(busy)}>
+              {busy ? "Recovering…" : "Recover & Set New Passphrase"}
+            </button>
+          </div>
+        </form>
+      </div>,
+      document.body
     );
   }
 
-  // Standard Unlock mode
+  // 6. Standard Unlock overlay — disappears immediately upon unlock and stays away for 30 days
   const handleUnlock = async (e) => {
     e.preventDefault();
     setError("");
@@ -402,6 +438,7 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
         return;
       }
       setUnlocked(true);
+      setDismissed(false);
       setPassphrase("");
       onUnlocked?.();
     } catch (err) {
@@ -411,86 +448,134 @@ export default function SanctuaryLock({ user, onUnlocked, onLocked }) {
     }
   };
 
-  return (
-    <form
-      onSubmit={handleUnlock}
-      style={{
-        margin: "0 20px 14px",
-        padding: "14px 16px",
-        borderRadius: 16,
-        background: "#fdf8ec",
-        border: "1px solid #eed9a8",
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: "#7a5b14" }}>
-          🔒 Unlock your Sanctuary Vault
-        </span>
-        {vaultVersion === 2 && (
-          <button
-            type="button"
-            onClick={() => {
-              setError("");
-              setPassphrase("");
-              setMode("recover");
-            }}
-            style={linkBtnStyle}
-          >
-            Forgot passphrase?
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Unlock Sanctuary Vault" style={overlayBackdropStyle}>
+      <form onSubmit={handleUnlock} style={overlayCardStyle}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <span style={badgeStyle}>🔒 Sanctuary Vault</span>
+          <button type="button" aria-label="Dismiss for now" onClick={() => setDismissed(true)} style={closeBtnStyle}>
+            ✕
           </button>
-        )}
-      </div>
-      <p style={{ margin: "0 0 10px", fontSize: 11.5, lineHeight: 1.5, color: "#7a5b14" }}>
-        Enter your Sanctuary Passphrase to unlock encrypted journaling and view saved entries for
-        this browser session.
-      </p>
-      <div style={{ display: "flex", gap: 8 }}>
-        <input
-          type="password"
-          value={passphrase}
-          onChange={(e) => setPassphrase(e.target.value)}
-          placeholder="Sanctuary passphrase…"
-          style={{ ...inputStyle, flex: 1, minWidth: 0 }}
-        />
-        <button type="submit" disabled={busy} style={primaryBtnStyle(busy)}>
-          {busy ? "…" : "Unlock"}
-        </button>
-      </div>
-      <label style={{ ...rememberLabelStyle, marginTop: 8, color: "#7a5b14" }}>
-        <input
-          type="checkbox"
-          checked={rememberDevice}
-          onChange={(e) => setRememberDevice(e.target.checked)}
-          style={{ accentColor: "#167754" }}
-        />
-        <span>Remember on this device for 30 days</span>
-      </label>
-      {error && (
-        <div style={{ marginTop: 8, fontSize: 11.5, color: "#b44332", fontWeight: 600 }}>
-          {error}
         </div>
-      )}
-    </form>
+        <h3 style={{ margin: "0 0 6px", fontSize: 18, fontWeight: 700, color: "#0d2419" }}>
+          Unlock Your Sanctuary
+        </h3>
+        <p style={{ margin: "0 0 14px", fontSize: 13, lineHeight: 1.55, color: "#42594e" }}>
+          Enter your Sanctuary Passphrase once to decrypt your journals and reflections. With
+          30-day remember enabled, you won’t be asked again for a month.
+        </p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <input
+            type="password"
+            value={passphrase}
+            onChange={(e) => setPassphrase(e.target.value)}
+            placeholder="Sanctuary passphrase…"
+            autoFocus
+            style={inputStyle}
+          />
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <label style={rememberLabelStyle}>
+              <input
+                type="checkbox"
+                checked={rememberDevice}
+                onChange={(e) => setRememberDevice(e.target.checked)}
+                style={{ accentColor: "#167754" }}
+              />
+              <span>Remember for 30 days</span>
+            </label>
+            {vaultVersion === 2 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setPassphrase("");
+                  setMode("recover");
+                }}
+                style={linkBtnStyle}
+              >
+                Forgot passphrase?
+              </button>
+            )}
+          </div>
+          {error && <div style={errorStyle}>{error}</div>}
+          <button type="submit" disabled={busy} style={primaryBtnStyle(busy)}>
+            {busy ? "Unlocking…" : "Unlock Sanctuary"}
+          </button>
+        </div>
+      </form>
+    </div>,
+    document.body
   );
 }
 
-const inputStyle = {
-  padding: "8px 12px",
-  borderRadius: 10,
-  border: "1px solid #d5e0d5",
+const overlayBackdropStyle = {
+  position: "fixed",
+  inset: 0,
+  zIndex: 10000,
+  background: "rgba(13, 30, 22, 0.52)",
+  backdropFilter: "blur(6px)",
+  WebkitBackdropFilter: "blur(6px)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 16,
+};
+
+const overlayCardStyle = {
+  width: "100%",
+  maxWidth: 400,
   background: "#ffffff",
+  border: "1px solid #dce6dc",
+  borderRadius: 20,
+  padding: "22px 22px 20px",
+  boxShadow: "0 20px 56px rgba(7, 27, 18, 0.22)",
+  fontFamily: "'DM Sans', sans-serif",
   color: "#1d3129",
-  fontSize: 12.5,
+};
+
+const badgeStyle = {
+  fontSize: 11,
+  fontWeight: 700,
+  letterSpacing: "0.08em",
+  textTransform: "uppercase",
+  color: "#167754",
+  background: "#edf6f0",
+  border: "1px solid #cfe6d8",
+  borderRadius: 999,
+  padding: "3px 10px",
+};
+
+const closeBtnStyle = {
+  width: 30,
+  height: 30,
+  borderRadius: 999,
+  border: "1px solid #dce6dc",
+  background: "#f7faf7",
+  color: "#3d5247",
+  fontSize: 14,
+  cursor: "pointer",
+};
+
+const inputStyle = {
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "10px 13px",
+  borderRadius: 12,
+  border: "1px solid #d5e0d5",
+  background: "#fafcf9",
+  color: "#1d3129",
+  fontSize: 13.5,
   outline: "none",
 };
 
 const primaryBtnStyle = (busy) => ({
-  padding: "8px 14px",
-  borderRadius: 10,
+  width: "100%",
+  padding: "11px 16px",
+  borderRadius: 12,
   border: "none",
-  background: "#167754",
+  background: "linear-gradient(135deg, #167754 0%, #125c41 100%)",
   color: "#ffffff",
-  fontSize: 12,
+  fontSize: 13.5,
   fontWeight: 700,
   cursor: busy ? "default" : "pointer",
 });
@@ -499,9 +584,9 @@ const linkBtnStyle = {
   background: "none",
   border: "none",
   padding: 0,
-  fontSize: 11,
+  fontSize: 11.5,
   fontWeight: 600,
-  color: "#7a5b14",
+  color: "#167754",
   textDecoration: "underline",
   cursor: "pointer",
 };
@@ -510,8 +595,18 @@ const rememberLabelStyle = {
   display: "inline-flex",
   alignItems: "center",
   gap: 6,
-  fontSize: 11.5,
+  fontSize: 12,
   color: "#3b594b",
   cursor: "pointer",
   userSelect: "none",
+};
+
+const errorStyle = {
+  fontSize: 12,
+  color: "#b43225",
+  fontWeight: 600,
+  background: "#fdf2f0",
+  border: "1px solid #efc5be",
+  borderRadius: 10,
+  padding: "7px 10px",
 };
