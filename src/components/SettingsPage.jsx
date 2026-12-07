@@ -7,6 +7,7 @@ import { deleteMyAccount, exportMySanctuary, updateDisplayName } from "../servic
 import { clearUserAskHistory } from "../services/askHistoryService.js";
 import { getVaultStatus, isVaultLockedError, lockVault } from "../utils/crypto.js";
 import { getLandingUrl } from "../utils/domain.js";
+import { COUNTRY_OPTIONS, getHelplinesForCountry } from "../utils/crisisHelplines.js";
 import { getUserPreferences, saveUserPreferences } from "../utils/preferences.js";
 import { AppTopBar } from "./BrandLogo.jsx";
 import BottomNav from "./BottomNav.jsx";
@@ -15,12 +16,15 @@ import SanctuaryLock from "./SanctuaryLock.jsx";
 export default function SettingsPage({ user }) {
   const uid = user?.uid;
   const navigate = useNavigate();
+  const donateUrl = String(import.meta.env.VITE_DONATE_URL || "").trim();
+  const isNativeApp = Boolean(typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.());
 
   const initialPrefs = getUserPreferences(uid);
   const [displayName, setDisplayName] = useState(
     initialPrefs.displayName || user?.displayName || ""
   );
   const [arabicSize, setArabicSize] = useState(initialPrefs.arabicSize || "md");
+  const [countryCode, setCountryCode] = useState(initialPrefs.countryCode || "OTHER");
   const [savingName, setSavingName] = useState(false);
 
   const [vaultUnlocked, setVaultUnlocked] = useState(false);
@@ -458,16 +462,86 @@ export default function SettingsPage({ user }) {
           </div>
         </SettingsCard>
 
-        {/* 5. SUPPORT & CRISIS RESOURCES */}
+        {/* 5. SUPPORT QALBSENSE */}
+        {!isNativeApp && (
+          <SettingsCard title="Support QalbSense">
+            <p style={{ margin: "0 0 12px", fontSize: 12.5, lineHeight: 1.6, color: "#4a6357" }}>
+              If QalbSense has brought calm and benefit to your heart, you can optionally support
+              its ongoing care and development.
+            </p>
+            {donateUrl ? (
+              <a
+                href={donateUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  ...primaryBtnStyle,
+                  display: "block",
+                  textAlign: "center",
+                  textDecoration: "none",
+                  padding: "10px 16px",
+                }}
+              >
+                Support QalbSense →
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  showToast("Our support link is opening soon — JazākAllāhu khayran 🤲")
+                }
+                style={{
+                  ...primaryBtnStyle,
+                  width: "100%",
+                  padding: "10px 16px",
+                }}
+              >
+                Support QalbSense
+              </button>
+            )}
+          </SettingsCard>
+        )}
+
+        {/* 6. SUPPORT & CRISIS RESOURCES */}
         <SettingsCard title="Support & Crisis Helplines">
-          <p style={{ margin: "0 0 8px", fontSize: 12.5, lineHeight: 1.55, color: "#4a6357" }}>
-            QalbSense is a spiritual reflection companion, not emergency or clinical care. If you or
-            someone you love is in distress, free confidential human support is always available:
+          <p style={{ margin: "0 0 10px", fontSize: 12.5, lineHeight: 1.55, color: "#4a6357" }}>
+            QalbSense is a spiritual reflection companion, not emergency or clinical care. Choose
+            your country so local confidential helplines appear when needed:
           </p>
+          <div style={{ marginBottom: 12 }}>
+            <label
+              htmlFor="settings-country"
+              style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: "#3d5649", marginBottom: 5 }}
+            >
+              Country / Region (auto-detected from device timezone)
+            </label>
+            <select
+              id="settings-country"
+              value={countryCode}
+              onChange={(e) => {
+                const next = e.target.value;
+                setCountryCode(next);
+                saveUserPreferences(uid, { countryCode: next });
+                showToast("Crisis helplines updated for your region ✓");
+              }}
+              style={{ ...inputStyle, width: "100%", boxSizing: "border-box" }}
+            >
+              {COUNTRY_OPTIONS.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, lineHeight: 1.7, color: "#2c463a" }}>
-            <li><strong>US &amp; Canada:</strong> Call or text <strong>988</strong> (24/7)</li>
-            <li><strong>UK:</strong> Call <strong>999</strong> (emergency) or <strong>116 123</strong> (Samaritans)</li>
-            <li><strong>International:</strong> Call <strong>112</strong> or visit <strong>findahelpline.com</strong></li>
+            {getHelplinesForCountry(countryCode).lines.map((line) => (
+              <li key={line.label}>
+                <strong>{line.label}:</strong> {line.value}
+              </li>
+            ))}
+            <li>
+              <strong>Worldwide Directory:</strong> https://findahelpline.com
+            </li>
           </ul>
         </SettingsCard>
 

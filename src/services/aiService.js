@@ -1,4 +1,5 @@
 import { auth } from "./firebase.js";
+import { getUserPreferences } from "../utils/preferences.js";
 
 const REMOTE_API_URL = "https://qalb-sense-mvp.onrender.com";
 
@@ -56,7 +57,8 @@ function getTimeOfDay() {
 }
 
 export const generateReflection = async ({ mood, intensity, journal, userId }) => {
-  const payload = { mood, intensity, journal, userId, timeOfDay: getTimeOfDay() };
+  const { countryCode } = getUserPreferences(userId || auth.currentUser?.uid);
+  const payload = { mood, intensity, journal, userId, timeOfDay: getTimeOfDay(), countryCode };
   const configuredUrl = import.meta.env.VITE_API_URL;
 
   if (configuredUrl) {
@@ -182,10 +184,12 @@ export const askSunnahQA = async (question, context = {}) => {
     ? ["http://localhost:5000/api/sunnah-qa", `${REMOTE_API_URL}/api/sunnah-qa`]
     : [`${REMOTE_API_URL}/api/sunnah-qa`];
 
+  const { countryCode } = getUserPreferences(auth.currentUser?.uid);
   const payload = {
     question,
     moodContext: context.moodContext || "",
     journalThemes: context.journalThemes || "",
+    countryCode,
   };
 
   let lastErr = null;

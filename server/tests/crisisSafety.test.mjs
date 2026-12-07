@@ -96,3 +96,17 @@ for (const [expectedTier, input] of CASES) {
     }
   });
 }
+
+test("buildDeterministicCrisisResponse localizes helplines by countryCode with global fallback", () => {
+  const ng = buildDeterministicCrisisResponse("imminent_danger", "NG");
+  assert.ok(ng.reflection.includes("112"));
+  assert.ok(ng.reflection.includes("findahelpline.com/countries/ng"));
+
+  const gb = buildDeterministicCrisisResponse("possible_self_harm", "GB");
+  assert.ok(gb.reflection.includes("116 123"));
+  assert.ok(gb.reflection.includes("999"));
+
+  const pk = buildDeterministicCrisisResponse("possible_self_harm", "PK");
+  assert.ok(pk.reflection.includes("0311 7786264"));
+  assert.ok(pk.reflection.includes("findahelpline.com"));
+});

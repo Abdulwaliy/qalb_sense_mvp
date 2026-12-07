@@ -84,6 +84,8 @@ const HEART_CARDS = [
 function LandingPage() {
   const [whyMode, setWhyMode] = useState("struggle");
   const [mobileCardIdx, setMobileCardIdx] = useState(0);
+  const [donateNotice, setDonateNotice] = useState(false);
+  const donateUrl = String(import.meta.env.VITE_DONATE_URL || "").trim();
   const isCure = whyMode === "cure";
 
   const stepFlashcard = (dir) => {
@@ -463,6 +465,24 @@ function LandingPage() {
               <span className="landing-footer-heading">Platform</span>
               <Link to="/blog">Tazkiyah Blog</Link>
               <Link to="/privacy">Privacy &amp; AI Policy</Link>
+              {donateUrl ? (
+                <a href={donateUrl} target="_blank" rel="noopener noreferrer">
+                  Support QalbSense
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="landing-footer-top-btn"
+                  onClick={() => setDonateNotice((v) => !v)}
+                >
+                  Support QalbSense
+                </button>
+              )}
+              {donateNotice && !donateUrl && (
+                <span style={{ fontSize: 11.5, color: "#167754", lineHeight: 1.45, marginTop: 2 }}>
+                  Support link opening soon — JazākAllāhu khayran.
+                </span>
+              )}
               <Link to="/waitlist">Join the Waitlist</Link>
               <Link to="/login">Sign In</Link>
               <button

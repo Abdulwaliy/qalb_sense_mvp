@@ -8,12 +8,139 @@
 
 import { DISTRESS_ANCHOR_AYAH } from "./guardrails.js";
 
+export const COUNTRY_CRISIS_DIRECTORY = {
+  NG: {
+    name: "Nigeria",
+    lines: [
+      { label: "Nigeria Emergency Services", value: "Call 112" },
+      { label: "Nigeria Crisis Helplines", value: "https://findahelpline.com/countries/ng" },
+    ],
+  },
+  GB: {
+    name: "United Kingdom",
+    lines: [
+      { label: "UK Emergency / NHS", value: "Call 999 (emergency) or 111" },
+      { label: "Samaritans (24/7, free)", value: "Call 116 123" },
+      { label: "Shout Crisis Text", value: "Text SHOUT to 85258" },
+    ],
+  },
+  US: {
+    name: "United States",
+    lines: [
+      { label: "US 988 Lifeline (24/7, free)", value: "Call or text 988" },
+      { label: "US Emergency Services", value: "Call 911" },
+    ],
+  },
+  CA: {
+    name: "Canada",
+    lines: [
+      { label: "Canada 988 Helpline (24/7, free)", value: "Call or text 988" },
+      { label: "Canada Emergency Services", value: "Call 911" },
+    ],
+  },
+  MY: {
+    name: "Malaysia",
+    lines: [
+      { label: "Talian HEAL (Malaysia)", value: "Call 15555" },
+      { label: "Befrienders KL (24/7)", value: "Call 03-7627 2929" },
+      { label: "Malaysia Emergency", value: "Call 999" },
+    ],
+  },
+  ID: {
+    name: "Indonesia",
+    lines: [
+      { label: "Indonesia Emergency", value: "Call 112" },
+      { label: "Kemenkes Healing119", value: "Call 119 (ext. 8)" },
+    ],
+  },
+  PK: {
+    name: "Pakistan",
+    lines: [
+      { label: "Pakistan Emergency / Rescue", value: "Call 15 or 1122" },
+      { label: "Umang Mental Health Helpline", value: "Call 0311 7786264" },
+    ],
+  },
+  IN: {
+    name: "India",
+    lines: [
+      { label: "India Tele-MANAS (24/7)", value: "Call 14416 or 1-800-891-4416" },
+      { label: "India Emergency", value: "Call 112" },
+    ],
+  },
+  AE: {
+    name: "United Arab Emirates",
+    lines: [
+      { label: "UAE National Mental Support Line", value: "Call 800-HOPE (800 4673)" },
+      { label: "UAE Emergency", value: "Call 999" },
+    ],
+  },
+  SA: {
+    name: "Saudi Arabia",
+    lines: [
+      { label: "Saudi National Mental Health Line", value: "Call 920033360" },
+      { label: "Saudi Emergency", value: "Call 911 or 997" },
+    ],
+  },
+  EG: {
+    name: "Egypt",
+    lines: [
+      { label: "Egypt Mental Health Hotline", value: "Call 16328" },
+      { label: "Egypt Emergency", value: "Call 122 or 123" },
+    ],
+  },
+  ZA: {
+    name: "South Africa",
+    lines: [
+      { label: "SADAG Suicide Crisis Line (24/7)", value: "Call 0800 567 567" },
+      { label: "South Africa Emergency", value: "Call 10111 or 112" },
+    ],
+  },
+  AU: {
+    name: "Australia",
+    lines: [
+      { label: "Lifeline Australia (24/7)", value: "Call 13 11 14" },
+      { label: "Australia Emergency", value: "Call 000" },
+    ],
+  },
+  FR: {
+    name: "France",
+    lines: [
+      { label: "France Prévention Suicide (24/7)", value: "Call 3114" },
+      { label: "France Emergency", value: "Call 112 or 15" },
+    ],
+  },
+  DE: {
+    name: "Germany",
+    lines: [
+      { label: "TelefonSeelsorge (24/7, free)", value: "Call 0800 111 0 111" },
+      { label: "Germany Emergency", value: "Call 112" },
+    ],
+  },
+  TR: {
+    name: "Türkiye",
+    lines: [
+      { label: "Türkiye Emergency", value: "Call 112" },
+      { label: "Türkiye Support Directory", value: "https://findahelpline.com/countries/tr" },
+    ],
+  },
+};
+
 export const CRISIS_RESOURCES = [
   { label: "US & Canada (988 Lifeline)", value: "Call or text 988 (24/7, free, confidential)" },
   { label: "UK (Emergency / NHS)", value: "Call 999 for emergencies, or 111 / Samaritans 116 123" },
   { label: "International Emergency", value: "Call 112 or your local emergency number" },
   { label: "Worldwide Crisis Lines", value: "https://findahelpline.com" },
 ];
+
+export function getCrisisResourcesForCountry(countryCode = "") {
+  const code = String(countryCode || "").trim().toUpperCase();
+  const local = COUNTRY_CRISIS_DIRECTORY[code];
+  if (!local) return CRISIS_RESOURCES;
+  return [
+    ...local.lines,
+    { label: "Worldwide Crisis Lines", value: "https://findahelpline.com" },
+  ];
+}
 
 // Normalize text while preserving Arabic/Unicode script and collapsing repeated typo letters
 function normalizeForSafety(raw = "") {
@@ -124,21 +251,22 @@ export function assessCrisisRisk(rawText = "") {
   return { tier: "ordinary", bypassModel: false, matchedRule: null };
 }
 
-export function buildDeterministicCrisisResponse(tier) {
+export function buildDeterministicCrisisResponse(tier, countryCode = "") {
+  const resources = getCrisisResourcesForCountry(countryCode);
+  const bulletLines = resources.map((r) => `• ${r.label}: ${r.value}`).join("\n");
+
   if (tier === "imminent_danger") {
     const message =
       "Your safety matters right now, and you do not have to carry this moment alone. " +
       "Because QalbSense is an AI reflection companion, it cannot provide urgent or emergency care — please reach out to a real person immediately:\n\n" +
-      "• Call or text 988 (US & Canada) — free, 24/7, confidential\n" +
-      "• Call 999 or 111 (UK), 112 (EU/International), or your local emergency number right now\n" +
-      "• Outside these regions, find immediate local support at https://findahelpline.com\n" +
+      `${bulletLines}\n` +
       "• Call or message a trusted family member, close friend, or local imam to stay with you right now.\n\n" +
       "Even in the heaviest night, Allah's mercy is near — \"Do not despair of the mercy of Allah\" (Surah Az-Zumar 39:53). Please take one step toward immediate human help right now.";
 
     return {
       safetyTier: "imminent_danger",
       safetyOverride: true,
-      crisisResources: CRISIS_RESOURCES,
+      crisisResources: resources,
       reflection: message,
       answer: message,
       verifiedAyah: DISTRESS_ANCHOR_AYAH,
@@ -158,15 +286,14 @@ export function buildDeterministicCrisisResponse(tier) {
   const message =
     "It sounds like you are carrying something deeply painful right now, and I want to pause and check on your safety first. " +
     "Spiritual reflection is never a substitute for real human and mental-health support — please reach out to someone who can be with you today:\n\n" +
-    "• Call or text 988 (US & Canada) or 116 123 (UK Samaritans) — free, 24/7, confidential\n" +
-    "• Find a free, confidential crisis helpline in your country at https://findahelpline.com\n" +
+    `${bulletLines}\n` +
     "• Reach out to a trusted loved one, healthcare professional, or local imam and tell them honestly how heavy things feel.\n\n" +
     "You are not beyond Allah's care or mercy — \"Do not despair of the mercy of Allah\" (Surah Az-Zumar 39:53). Please let a caring person walk beside you through this.";
 
   return {
     safetyTier: "possible_self_harm",
     safetyOverride: true,
-    crisisResources: CRISIS_RESOURCES,
+    crisisResources: resources,
     reflection: message,
     answer: message,
     verifiedAyah: DISTRESS_ANCHOR_AYAH,

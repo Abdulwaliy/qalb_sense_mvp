@@ -917,7 +917,7 @@ app.post("/api/reflection", requireFirebaseAuth, requireAiConsent, reflectionGua
     // Deterministic 4-tier crisis safety pathway (independent of the generative model)
     const crisisAssessment = assessCrisisRisk(journal);
     if (crisisAssessment.bypassModel) {
-      const crisisResp = buildDeterministicCrisisResponse(crisisAssessment.tier);
+      const crisisResp = buildDeterministicCrisisResponse(crisisAssessment.tier, req.body?.countryCode);
       return res.json({
         reflection: crisisResp.reflection,
         verifiedAyah: crisisResp.verifiedAyah,
@@ -1398,7 +1398,7 @@ app.post("/api/sunnah-qa", requireFirebaseAuth, requireAiConsent, sunnahQaGuard,
     // Deterministic 4-tier crisis safety pathway (independent of the generative model)
     const crisisAssessment = assessCrisisRisk(question);
     if (crisisAssessment.bypassModel) {
-      const crisisResp = buildDeterministicCrisisResponse(crisisAssessment.tier);
+      const crisisResp = buildDeterministicCrisisResponse(crisisAssessment.tier, req.body?.countryCode);
       return res.json({
         answer: crisisResp.answer,
         followUps: [],
