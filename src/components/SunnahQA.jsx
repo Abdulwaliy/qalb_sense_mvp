@@ -204,7 +204,10 @@ export default function SunnahQA({ user }) {
   const [copiedId, setCopiedId] = useState(null);
   const [recentQAs, setRecentQAs] = useState(() => {
     try {
-      const saved = localStorage.getItem(recentKey);
+      // Remove legacy persistent localStorage Ask QalbSense history for better shared-device privacy
+      localStorage.removeItem(recentKey);
+      localStorage.removeItem(historyKey);
+      const saved = sessionStorage.getItem(recentKey);
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -262,7 +265,7 @@ export default function SunnahQA({ user }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(recentKey, JSON.stringify(recentQAs.slice(0, 4)));
+      sessionStorage.setItem(recentKey, JSON.stringify(recentQAs.slice(0, 4)));
     } catch { /* ignore */ }
   }, [recentQAs, recentKey]);
 
@@ -393,7 +396,7 @@ export default function SunnahQA({ user }) {
         setResult(entry);
         setRecentQAs((prev) => [entry, ...prev.filter((item) => item.question !== q)].slice(0, 4));
         try {
-          const existingRaw = localStorage.getItem(historyKey);
+          const existingRaw = sessionStorage.getItem(historyKey);
           const existing = existingRaw ? JSON.parse(existingRaw) : [];
           const logItem = {
             question: q,
@@ -402,14 +405,13 @@ export default function SunnahQA({ user }) {
             sources: (data?.sources || []).map((s) => s.source).slice(0, 3),
             topics: Array.from(new Set((data?.sources || []).map((s) => s.theme).filter(Boolean))).slice(0, 2),
           };
-          const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
           const nextHistory = [
             logItem,
             ...(Array.isArray(existing) ? existing : []).filter(
-              (item) => item?.question && item.question !== q && (item.askedAt || 0) >= thirtyDaysAgo
+              (item) => item?.question && item.question !== q
             ),
           ].slice(0, 40);
-          localStorage.setItem(historyKey, JSON.stringify(nextHistory));
+          sessionStorage.setItem(historyKey, JSON.stringify(nextHistory));
         } catch { /* ignore */ }
       }
     } catch (err) {

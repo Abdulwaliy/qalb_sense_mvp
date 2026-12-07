@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import dotenv from "dotenv";
 import crypto from "crypto";
 import dns from "dns/promises";
@@ -30,10 +31,15 @@ import {
 } from "./sunnahService.js";
 import { getAdminFirestore, FieldValue, isFirebaseAdminConfigured } from "./firebaseAdmin.js";
 import {
+  AI_CONSENT_VERSION,
   buildCorsOptions,
   createAiGuard,
   createPublicReadRateLimit,
   getAbuseMetrics,
+  getAiConsentRecord,
+  getClientIp,
+  invalidateConsentCache,
+  requireAiConsent,
   requireFirebaseAuth,
   securityErrorHandler,
 } from "./securityMiddleware.js";
@@ -67,6 +73,11 @@ dotenv.config();
 
 const app = express();
 app.set("trust proxy", 1);
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
 app.use(cors(buildCorsOptions()));
 app.use(express.json({ limit: "32kb" }));
 
@@ -510,11 +521,6 @@ function checkAuthRateLimit(ip, bucket, maxReq, windowMs) {
   return { allowed: true, retryAfterSec: 0 };
 }
 
-function getClientIp(req) {
-  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
-  return fwd || req.ip || req.socket?.remoteAddress || "unknown";
-}
-
 async function runFullEmailValidation(rawEmail) {
   const email = String(rawEmail || "").trim().toLowerCase();
   const rx = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
@@ -789,8 +795,49 @@ function checkBasicJournalValidity(journal = "") {
   return { valid: true };
 }
 
+/* ---------------- AI Consent Management (Server-Side Enforced) ---------------- */
+app.get("/api/consent", requireFirebaseAuth, async (req, res) => {
+  try {
+    const record = await getAiConsentRecord(req.user.uid);
+    return res.json(record);
+  } catch (err) {
+    console.error("❌ GET /api/consent error:", err.message);
+    return res.status(500).json({ error: "Unable to load AI consent status." });
+  }
+});
+
+app.post("/api/consent", requireFirebaseAuth, async (req, res) => {
+  try {
+    const granted = Boolean(req.body?.granted);
+    const db = getAdminFirestore();
+    await db
+      .collection("users")
+      .doc(req.user.uid)
+      .set(
+        {
+          aiConsent: {
+            granted,
+            version: AI_CONSENT_VERSION,
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+        },
+        { merge: true }
+      );
+    invalidateConsentCache(req.user.uid);
+    return res.json({
+      ok: true,
+      granted,
+      version: AI_CONSENT_VERSION,
+      currentVersion: AI_CONSENT_VERSION,
+    });
+  } catch (err) {
+    console.error("❌ POST /api/consent error:", err.message);
+    return res.status(500).json({ error: "Unable to update AI consent." });
+  }
+});
+
 /* ---------------- Reflection Route ---------------- */
-app.post("/api/reflection", requireFirebaseAuth, reflectionGuard, async (req, res) => {
+app.post("/api/reflection", requireFirebaseAuth, requireAiConsent, reflectionGuard, async (req, res) => {
   console.log("🔥 Reflection route HIT");
 
   try {
@@ -1040,7 +1087,7 @@ function parseWeeklyDigestResponse(raw = "") {
   };
 }
 
-app.post("/api/weekly-digest", requireFirebaseAuth, weeklyDigestGuard, async (req, res) => {
+app.post("/api/weekly-digest", requireFirebaseAuth, requireAiConsent, weeklyDigestGuard, async (req, res) => {
   try {
     if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
       return res.status(500).json({ error: "Missing AI API key on server" });
@@ -1285,7 +1332,7 @@ async function refineSunnahQAAnswer({
   });
 }
 
-app.post("/api/sunnah-qa", requireFirebaseAuth, sunnahQaGuard, async (req, res) => {
+app.post("/api/sunnah-qa", requireFirebaseAuth, requireAiConsent, sunnahQaGuard, async (req, res) => {
   try {
     const question = String(req.body?.question || "").trim();
     const moodContext = String(req.body?.moodContext || "").trim();
@@ -1501,7 +1548,7 @@ function normalizeSuggestionTopic(rawTopic = "") {
   return out || firstPart.slice(0, 20);
 }
 
-app.post("/api/sunnah-qa/suggestions", requireFirebaseAuth, sunnahSuggestionsGuard, async (req, res) => {
+app.post("/api/sunnah-qa/suggestions", requireFirebaseAuth, requireAiConsent, sunnahSuggestionsGuard, async (req, res) => {
   try {
     if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
       return res.status(500).json({ error: "Missing AI API key on server" });

@@ -10,9 +10,10 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
+      // Clients may only write vault metadata; aiConsent is written exclusively by the trusted backend.
       allow create, update: if request.auth != null
                             && request.auth.uid == uid
-                            && request.resource.data.keys().hasOnly([
+                            && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasOnly([
                                  'vaultVersion',
                                  'vaultKdfIterations',
                                  'passphraseSalt',
@@ -26,18 +27,36 @@ service cloud.firestore {
     }
 
     match /reflections/{docId} {
-      allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.userId == resource.data.userId
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'bookmarked',
+                         'actionCompleted',
+                         'feedback',
+                         'helpful'
+                       ]);
     }
 
     match /journals/{docId} {
-      allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update: if false;
     }
 
     match /moods/{docId} {
-      allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.userId == resource.data.userId
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'note',
+                         'encrypted',
+                         'encryptionVersion'
+                       ]);
     }
 
     function isBlogAdmin() {
@@ -56,13 +75,19 @@ service cloud.firestore {
     }
 
     match /blogReads/{docId} {
-      allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.userId == resource.data.userId;
     }
 
     match /weeklyDigests/{docId} {
-      allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.userId == resource.data.userId;
     }
   }
 }

@@ -303,13 +303,14 @@ export async function unlockVaultWithPassphrase(uid, passphrase) {
     }
   }
 
-  // Legacy v1 fallback
+  // Legacy v1 fallback — fail closed if no trusted vaultCheck token exists
+  if (!meta.vaultCheck || !isEncryptedValue(meta.vaultCheck)) {
+    return false;
+  }
   try {
     const key = await deriveLegacyV1Key(passphrase, uid);
-    if (meta.vaultCheck && isEncryptedValue(meta.vaultCheck)) {
-      const decrypted = await decryptWithKey(meta.vaultCheck, key);
-      if (decrypted !== CHECK_PLAINTEXT) return false;
-    }
+    const decrypted = await decryptWithKey(meta.vaultCheck, key);
+    if (decrypted !== CHECK_PLAINTEXT) return false;
     await storeSessionKey(uid, key);
     return true;
   } catch {
@@ -437,7 +438,12 @@ export function lockVault(uid) {
 export function clearLocalUserSession() {
   try {
     Object.keys(sessionStorage).forEach((k) => {
-      if (k.startsWith("qalbsense_vault_key_") || k.startsWith("qalbsense_journal_draft_")) {
+      if (
+        k.startsWith("qalbsense_vault_key_") ||
+        k.startsWith("qalbsense_journal_draft_") ||
+        k.startsWith("qalbsense_sunnah_qa_recent_") ||
+        k.startsWith("qalbsense_sunnah_qa_history_")
+      ) {
         sessionStorage.removeItem(k);
       }
     });

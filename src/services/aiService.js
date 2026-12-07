@@ -32,6 +32,7 @@ async function postReflection(baseUrl, payload, timeoutMs = 45000) {
       const error = await res.json().catch(() => ({}));
       const err = new Error(error?.error || error?.details || `Server returned ${res.status}`);
       err.status = res.status;
+      err.code = error?.code || "";
       throw err;
     }
 
@@ -200,12 +201,13 @@ export const askSunnahQA = async (question, context = {}) => {
       if (res.ok) return data;
       const err = new Error(data?.error || data?.details || `Server returned ${res.status}`);
       err.status = res.status;
-      if (res.status === 400 || res.status === 401 || res.status === 413 || res.status === 429) {
+      err.code = data?.code || "";
+      if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 413 || res.status === 429) {
         throw err;
       }
       lastErr = err;
     } catch (err) {
-      if (err?.status === 400 || err?.status === 401 || err?.status === 413 || err?.status === 429) {
+      if (err?.status === 400 || err?.status === 401 || err?.status === 403 || err?.status === 413 || err?.status === 429) {
         throw err;
       }
       lastErr = err;

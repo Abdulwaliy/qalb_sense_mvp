@@ -1,9 +1,13 @@
-import { getAdminAuth, isFirebaseAdminConfigured } from "./firebaseAdmin.js";
+import { getAdminAuth, getAdminFirestore, isFirebaseAdminConfigured } from "./firebaseAdmin.js";
+
+export const AI_CONSENT_VERSION = "2026-12-v1";
 
 /* ---------------- Privacy-Safe Abuse Monitoring ---------------- */
 const abuseMetrics = {
   startedAt: new Date().toISOString(),
   authFailures: 0,
+  unverifiedEmailBlocks: 0,
+  consentBlocks: 0,
   rateLimitBlocks: 0,
   dailyQuotaBlocks: 0,
   payloadLimitBlocks: 0,
@@ -26,8 +30,10 @@ function logSecurityEvent(event, meta = {}) {
 }
 
 export function getClientIp(req) {
-  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
-  return fwd || req.ip || req.socket?.remoteAddress || "unknown";
+  // Rely on Express's trusted-proxy-aware req.ip (configured via app.set("trust proxy", 1))
+  // instead of trusting raw client-supplied X-Forwarded-For headers.
+  const raw = String(req.ip || req.socket?.remoteAddress || "unknown").trim();
+  return raw.replace(/^::ffff:/, "");
 }
 
 /* ---------------- Restricted CORS Allowlist ---------------- */
@@ -161,9 +167,17 @@ export async function requireFirebaseAuth(req, res, next) {
 
   try {
     const decoded = await getAdminAuth().verifyIdToken(match[1].trim());
+    if (!decoded.email_verified) {
+      abuseMetrics.unverifiedEmailBlocks += 1;
+      logSecurityEvent("auth_unverified_email", { route: req.path, ip, uid: decoded.uid });
+      return res.status(403).json({
+        error: "Please verify your email address before using QalbSense AI features.",
+        code: "EMAIL_NOT_VERIFIED",
+      });
+    }
     req.user = {
       uid: decoded.uid,
-      emailVerified: Boolean(decoded.email_verified),
+      emailVerified: true,
     };
     return next();
   } catch (err) {
@@ -175,6 +189,71 @@ export async function requireFirebaseAuth(req, res, next) {
     });
     return res.status(401).json({
       error: "Your session has expired. Please sign in again.",
+    });
+  }
+}
+
+/* ---------------- Server-Side AI Consent Enforcement ---------------- */
+const consentCache = new Map(); // uid -> { granted, version, expiresAt }
+const CONSENT_CACHE_TTL_MS = 30 * 1000;
+
+export function invalidateConsentCache(uid) {
+  if (uid) consentCache.delete(uid);
+}
+
+export async function getAiConsentRecord(uid) {
+  const db = getAdminFirestore();
+  const snap = await db.collection("users").doc(uid).get();
+  const data = snap.exists ? snap.data() || {} : {};
+  const consent = data.aiConsent || null;
+  const granted = Boolean(consent?.granted === true && consent?.version === AI_CONSENT_VERSION);
+  return {
+    granted,
+    version: consent?.version || null,
+    updatedAt: consent?.updatedAt?.toDate ? consent.updatedAt.toDate().toISOString() : null,
+    currentVersion: AI_CONSENT_VERSION,
+  };
+}
+
+export async function requireAiConsent(req, res, next) {
+  const uid = req.user?.uid;
+  if (!uid) {
+    return res.status(401).json({ error: "Authentication required." });
+  }
+
+  const cached = consentCache.get(uid);
+  if (cached && Date.now() < cached.expiresAt) {
+    if (cached.granted) return next();
+    abuseMetrics.consentBlocks += 1;
+    logSecurityEvent("ai_consent_missing", { route: req.path, uid });
+    return res.status(403).json({
+      error: "Please review and accept the AI Privacy Notice before using AI features.",
+      code: "AI_CONSENT_REQUIRED",
+      consentVersion: AI_CONSENT_VERSION,
+    });
+  }
+
+  try {
+    const record = await getAiConsentRecord(uid);
+    consentCache.set(uid, {
+      granted: record.granted,
+      version: record.version,
+      expiresAt: Date.now() + CONSENT_CACHE_TTL_MS,
+    });
+    if (!record.granted) {
+      abuseMetrics.consentBlocks += 1;
+      logSecurityEvent("ai_consent_missing", { route: req.path, uid });
+      return res.status(403).json({
+        error: "Please review and accept the AI Privacy Notice before using AI features.",
+        code: "AI_CONSENT_REQUIRED",
+        consentVersion: AI_CONSENT_VERSION,
+      });
+    }
+    return next();
+  } catch (err) {
+    logSecurityEvent("ai_consent_check_error", { route: req.path, uid, message: err.message });
+    return res.status(503).json({
+      error: "Unable to verify AI consent status right now. Please try again.",
     });
   }
 }

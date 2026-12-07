@@ -1,10 +1,64 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { getAiConsentStatus, setAiConsent } from "../services/consentService.js";
 
 const LAST_UPDATED = "December 2026";
 
 export default function PrivacyPage({ user = null }) {
   const navigate = useNavigate();
+  const [consentState, setConsentState] = useState({ loading: Boolean(user), granted: false, version: null, currentVersion: "2026-12-v1", error: "" });
+  const [savingConsent, setSavingConsent] = useState(false);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    let cancelled = false;
+    getAiConsentStatus()
+      .then((res) => {
+        if (!cancelled) {
+          setConsentState({
+            loading: false,
+            granted: Boolean(res.granted),
+            version: res.version || null,
+            currentVersion: res.currentVersion || "2026-12-v1",
+            error: "",
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setConsentState((prev) => ({ ...prev, loading: false }));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
+
+  const handleToggleConsent = async (nextGranted) => {
+    setSavingConsent(true);
+    try {
+      const res = await setAiConsent(nextGranted);
+      try {
+        const key = `qalbsense_ai_consent_v1_${user?.uid || "guest"}`;
+        if (nextGranted) localStorage.setItem(key, "accepted");
+        else localStorage.removeItem(key);
+      } catch { /* ignore */ }
+      setConsentState({
+        loading: false,
+        granted: Boolean(res.granted),
+        version: res.version || null,
+        currentVersion: res.currentVersion || "2026-12-v1",
+        error: "",
+      });
+    } catch (err) {
+      setConsentState((prev) => ({
+        ...prev,
+        error: err?.message || "Could not update AI consent right now.",
+      }));
+    } finally {
+      setSavingConsent(false);
+    }
+  };
 
   return (
     <div
@@ -231,12 +285,16 @@ export default function PrivacyPage({ user = null }) {
                       "Encrypted in your browser and saved to Firestore. Never sent to any AI provider.",
                     ],
                     [
-                      "AI Reflect, Ask QalbSense & Weekly Mirror",
-                      "Only the text required for that request is sent over HTTPS to QalbSense’s authenticated backend for retrieval and AI generation, then encrypted locally before saving.",
+                      "AI Reflect & Ask QalbSense",
+                      "Only the text required for that request is sent over HTTPS to QalbSense’s authenticated backend (enforcing your recorded AI consent) for retrieval and AI generation, then encrypted locally before saving.",
                     ],
                     [
-                      "Unsaved journal drafts",
-                      "Held temporarily in browser sessionStorage while typing so you don’t lose work; automatically cleared when the tab closes, on save, or on sign-out.",
+                      "Weekly Mirror digest",
+                      "Sends short excerpts (up to 140 characters each) of up to your last 5 reflections, along with recent mood themes, over HTTPS for Gemini semantic retrieval and weekly digest generation.",
+                    ],
+                    [
+                      "Unsaved journal drafts & Ask QalbSense session history",
+                      "Held temporarily in browser sessionStorage while this tab is open; automatically cleared when the tab closes, on save, or on sign-out.",
                     ],
                     [
                       "Voice dictation (Speak button)",
@@ -348,8 +406,61 @@ export default function PrivacyPage({ user = null }) {
 
           <PolicySection
             number="06"
-            title="Your Controls & Account Data"
+            title="Your Controls, AI Consent & Account Data"
           >
+            {user && (
+              <div
+                style={{
+                  margin: "6px 0 14px",
+                  padding: "14px 16px",
+                  borderRadius: 14,
+                  background: consentState.granted ? "#eef6f0" : "#fdf8ec",
+                  border: `1px solid ${consentState.granted ? "#cfe6d8" : "#eed9a8"}`,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+                  <div>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, color: "#132a20" }}>
+                      Server-Enforced AI Processing Consent:{" "}
+                      <span style={{ color: consentState.granted ? "#167754" : "#8a5a00" }}>
+                        {consentState.loading ? "Checking…" : consentState.granted ? "Enabled" : "Not Granted / Withdrawn"}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12, color: "#4d675b", marginTop: 2 }}>
+                      Policy version: <code>{consentState.currentVersion}</code> · Withdrawing consent blocks all server-side AI reflection, Ask QalbSense, and Weekly Mirror requests while keeping Save-only encrypted journaling active.
+                    </div>
+                  </div>
+                  {!consentState.loading && (
+                    <button
+                      type="button"
+                      disabled={savingConsent}
+                      onClick={() => handleToggleConsent(!consentState.granted)}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: 10,
+                        border: consentState.granted ? "1px solid #c95645" : "none",
+                        background: consentState.granted ? "#ffffff" : "#167754",
+                        color: consentState.granted ? "#b43225" : "#ffffff",
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        cursor: savingConsent ? "default" : "pointer",
+                      }}
+                    >
+                      {savingConsent
+                        ? "Updating…"
+                        : consentState.granted
+                        ? "Withdraw AI Consent"
+                        : "Grant AI Consent"}
+                    </button>
+                  )}
+                </div>
+                {consentState.error && (
+                  <div style={{ marginTop: 8, fontSize: 12, color: "#b43225", fontWeight: 600 }}>
+                    {consentState.error}
+                  </div>
+                )}
+              </div>
+            )}
             <ul style={{ margin: "6px 0 0", paddingLeft: 20, lineHeight: 1.75 }}>
               <li>
                 <strong>Journal privately without AI:</strong> Choose <em>Save only</em> anytime to

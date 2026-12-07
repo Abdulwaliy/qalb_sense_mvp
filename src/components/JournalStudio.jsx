@@ -4,6 +4,7 @@ import { addJournal } from "../services/journalService.js";
 import { logMood, updateMoodNote } from "../services/moodService.js";
 import { saveReflection, toggleReflectionFlag } from "../services/reflectionService.js";
 import { generateReflection } from "../services/aiService.js";
+import { setAiConsent } from "../services/consentService.js";
 import { logout } from "../services/authService.js";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getLandingUrl } from "../utils/domain.js";
@@ -191,6 +192,7 @@ export default function JournalStudio({ user }) {
   const [loading, setLoading] = useState(false);
   const [savingJournal, setSavingJournal] = useState(false);
   const [aiConsentOpen, setAiConsentOpen] = useState(false);
+  const [savingConsent, setSavingConsent] = useState(false);
   const [toast, setToast] = useState(null);
   const aiConsentKey = `qalbsense_ai_consent_v1_${user?.uid || "guest"}`;
 
@@ -411,15 +413,25 @@ export default function JournalStudio({ user }) {
           setReflectionMeta((prev) => ({ ...(prev || {}), id: savedRef.id }));
         }
         setJournal("");
-        localStorage.removeItem(draftStorageKey);
+        sessionStorage.removeItem(draftStorageKey);
         showToast("Reflection received & saved ✦", "emerald");
       } catch (saveErr) {
         console.error("Failed to save reflection:", saveErr);
-        showToast("Reflection ready, but could not save to history", "amber");
+        showToast(
+          isVaultLockedError(saveErr)
+            ? "🔒 Reflection shown, but unlock your Sanctuary Vault to save it encrypted"
+            : "Reflection ready, but could not save to history",
+          "amber"
+        );
       }
     } catch (e) {
       console.error(e);
-      showToast("Could not generate reflection", "amber");
+      if (e?.code === "AI_CONSENT_REQUIRED") {
+        try { localStorage.removeItem(aiConsentKey); } catch { /* ignore */ }
+        setAiConsentOpen(true);
+      } else {
+        showToast(e?.message || "Could not generate reflection", "amber");
+      }
     } finally {
       setLoading(false);
     }
@@ -1142,16 +1154,25 @@ export default function JournalStudio({ user }) {
                   <button
                     type="button"
                     className="qalb-btn-primary"
-                    onClick={() => {
+                    disabled={savingConsent}
+                    onClick={async () => {
+                      setSavingConsent(true);
                       try {
-                        localStorage.setItem(aiConsentKey, "accepted");
-                      } catch { /* ignore */ }
-                      setAiConsentOpen(false);
-                      handleReflection(true);
+                        await setAiConsent(true);
+                        try {
+                          localStorage.setItem(aiConsentKey, "accepted");
+                        } catch { /* ignore */ }
+                        setAiConsentOpen(false);
+                        handleReflection(true);
+                      } catch (err) {
+                        showToast(err?.message || "Could not record AI consent", "amber");
+                      } finally {
+                        setSavingConsent(false);
+                      }
                     }}
                     style={{ flex: 1.6 }}
                   >
-                    I understand — Reflect
+                    {savingConsent ? "Saving…" : "I understand — Reflect"}
                   </button>
                 </div>
               </div>
