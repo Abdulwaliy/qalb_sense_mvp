@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter as Router, Navigate, Route, Routes } from "react-router-dom";
 import { observeAuthState } from "./services/authService.js";
 import { isAppHost } from "./utils/domain.js";
+import { hasVaultConfigured } from "./utils/crypto.js";
+import { applyDisplayPreferences, getUserPreferences, saveUserPreferences } from "./utils/preferences.js";
 
 const Auth = lazy(() => import("./components/Auth.jsx"));
 const LandingPage = lazy(() => import("./components/LandingPage.jsx"));
@@ -16,6 +18,8 @@ const WeeklyDigest = lazy(() => import("./components/WeeklyDigest.jsx"));
 const SunnahQA = lazy(() => import("./components/SunnahQA.jsx"));
 const ComingSoon = lazy(() => import("./components/ComingSoon.jsx"));
 const PrivacyPage = lazy(() => import("./components/PrivacyPage.jsx"));
+const SettingsPage = lazy(() => import("./components/SettingsPage.jsx"));
+const OnboardingFlow = lazy(() => import("./components/OnboardingFlow.jsx"));
 
 function RouteFallback() {
   return (
@@ -24,6 +28,36 @@ function RouteFallback() {
 }
 
 function AppRoutes({ user, onVerified }) {
+  const uid = user?.uid || "";
+  const [onboardingState, setOnboardingState] = useState("checking"); // "checking" | "needed" | "done"
+
+  useEffect(() => {
+    if (!uid || !user?.emailVerified) return;
+    if (getUserPreferences(uid).onboardingCompleted) {
+      setOnboardingState("done");
+      return;
+    }
+    let cancelled = false;
+    setOnboardingState("checking");
+    hasVaultConfigured(uid)
+      .then((configured) => {
+        if (cancelled) return;
+        if (configured) {
+          // Existing user who already set up a vault: do not interrupt with first-time onboarding
+          saveUserPreferences(uid, { onboardingCompleted: true });
+          setOnboardingState("done");
+        } else {
+          setOnboardingState("needed");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setOnboardingState("done");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [uid, user?.emailVerified]);
+
   if (!user) {
     return (
       <Routes>
@@ -43,6 +77,22 @@ function AppRoutes({ user, onVerified }) {
     );
   }
 
+  if (onboardingState === "checking") {
+    return <RouteFallback />;
+  }
+
+  if (onboardingState === "needed") {
+    return (
+      <Routes>
+        <Route path="/privacy" element={<PrivacyPage user={user} />} />
+        <Route
+          path="*"
+          element={<OnboardingFlow user={user} onComplete={() => setOnboardingState("done")} />}
+        />
+      </Routes>
+    );
+  }
+
   return (
     <Routes>
       <Route path="/" element={<Dashboard user={user} />} />
@@ -55,6 +105,7 @@ function AppRoutes({ user, onVerified }) {
       <Route path="/sunnah-qa" element={<SunnahQA user={user} />} />
       <Route path="/coming-soon" element={<ComingSoon user={user} />} />
       <Route path="/privacy" element={<PrivacyPage user={user} />} />
+      <Route path="/settings" element={<SettingsPage user={user} />} />
       <Route path="/admin/blog" element={<BlogAdmin user={user} />} />
       <Route path="/login" element={<Navigate to="/" replace />} />
       <Route path="/signup" element={<Navigate to="/" replace />} />
@@ -80,6 +131,7 @@ function App() {
   useEffect(() => {
     const unsubscribe = observeAuthState((currentUser) => {
       setUser(currentUser);
+      applyDisplayPreferences(getUserPreferences(currentUser?.uid));
       setLoading(false);
     });
     return () => unsubscribe();

@@ -73,7 +73,7 @@ export function buildCorsOptions() {
       logSecurityEvent("cors_blocked", { origin });
       return callback(new Error("Origin not allowed by CORS policy"));
     },
-    methods: ["GET", "POST", "OPTIONS"],
+    methods: ["GET", "POST", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     maxAge: 86400,
   };

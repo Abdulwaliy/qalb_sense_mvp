@@ -9,6 +9,7 @@ import BottomNav from "./BottomNav.jsx";
 import SanctuaryLock from "./SanctuaryLock.jsx";
 import { AppTopBar } from "./BrandLogo.jsx";
 import { isVaultLockedError, isVaultUnlocked } from "../utils/crypto.js";
+import { getUserPreferences } from "../utils/preferences.js";
 import { MOOD_OPTIONS, CORE_MOOD_STATES, INTENSITY_OPTIONS } from "../constants/moods.js";
 
 /* ─────────────────────────────────────────
@@ -618,7 +619,14 @@ export default function Dashboard({ user }) {
               </svg>
               <div className="qalb-rule" />
             </div>
-            <h1 className="qalb-title">Assalamu<br />Alaykum</h1>
+            <h1 className="qalb-title">
+              Assalamu<br />Alaykum
+              {(getUserPreferences(user?.uid).displayName || user?.displayName) ? (
+                <span style={{ display: "block", fontSize: 18, fontWeight: 600, color: "#167754", marginTop: 6, letterSpacing: "-0.01em" }}>
+                  {getUserPreferences(user?.uid).displayName || user?.displayName}
+                </span>
+              ) : null}
+            </h1>
             <p className="qalb-subtitle">How is your qalb today?</p>
             <div className="qalb-date-badge">
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none">

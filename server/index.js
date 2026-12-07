@@ -31,6 +31,7 @@ import {
 } from "./sunnahService.js";
 import {
   FieldValue,
+  getAdminAuth,
   getAdminFirestore,
 } from "./firebaseAdmin.js";
 import {
@@ -832,6 +833,58 @@ app.post("/api/consent", requireFirebaseAuth, async (req, res) => {
   } catch (err) {
     console.error("❌ POST /api/consent error:", err.message);
     return res.status(500).json({ error: "Unable to update AI consent." });
+  }
+});
+
+/* ---------------- Account & Data Deletion (Google Play Compliant) ---------------- */
+const accountDeleteGuard = createAiGuard({
+  bucket: "account-delete",
+  ipMax: 5,
+  userMax: 3,
+  windowMs: 60 * 60 * 1000,
+  dailyUserQuota: 3,
+  quotaLabel: "account deletion requests",
+});
+
+async function deleteCollectionForUser(db, collectionName, uid) {
+  let deleted = 0;
+  while (true) {
+    const snap = await db
+      .collection(collectionName)
+      .where("userId", "==", uid)
+      .limit(400)
+      .get();
+    if (snap.empty) break;
+    const batch = db.batch();
+    snap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+    deleted += snap.size;
+    if (snap.size < 400) break;
+  }
+  return deleted;
+}
+
+app.delete("/api/account", requireFirebaseAuth, accountDeleteGuard, async (req, res) => {
+  const uid = req.user.uid;
+  try {
+    const db = getAdminFirestore();
+    const userCollections = [
+      "journals",
+      "reflections",
+      "moods",
+      "askHistory",
+      "blogReads",
+      "weeklyDigests",
+    ];
+    for (const col of userCollections) {
+      await deleteCollectionForUser(db, col, uid);
+    }
+    await db.collection("users").doc(uid).delete().catch(() => {});
+    await getAdminAuth().deleteUser(uid);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("❌ DELETE /api/account error:", err.message);
+    return res.status(500).json({ error: "Unable to delete account right now. Please try again." });
   }
 });
 

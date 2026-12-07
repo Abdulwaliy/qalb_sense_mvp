@@ -1,3 +1,6 @@
+import { Link } from "react-router-dom";
+import { getUserPreferences } from "../utils/preferences.js";
+
 export function BrandMark({ size = 24, color = "#058554", innerFill = "#ffffff" }) {
   return (
     <span
@@ -51,6 +54,9 @@ export function BrandLogo({
 }
 
 export function AppTopBar({ landingUrl, user, logout }) {
+  const prefs = getUserPreferences(user?.uid);
+  const label = prefs.displayName || user?.displayName || user?.email?.split("@")[0] || "Settings";
+
   return (
     <div
       style={{
@@ -75,12 +81,34 @@ export function AppTopBar({ landingUrl, user, logout }) {
         </span>
         <BrandLogo size={20} wordSize={16.5} innerFill="#f5f7f0" />
       </a>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        {user?.email && (
-          <span style={{ fontSize: 11, color: "#687d71", letterSpacing: "0.01em" }}>
-            {user.email.split("@")[0]}
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <Link
+          to="/settings"
+          aria-label="Profile and Settings"
+          title="Profile & Settings"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+            background: "#ffffff",
+            border: "1px solid #d5e0d5",
+            borderRadius: 999,
+            padding: "5px 10px",
+            textDecoration: "none",
+            fontSize: 11,
+            fontWeight: 600,
+            color: "#1d3129",
+            maxWidth: 130,
+          }}
+        >
+          <svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+            <circle cx="10" cy="7" r="3.2" stroke="#167754" strokeWidth="1.6" />
+            <path d="M4.2 16.5c.8-2.8 3-4.2 5.8-4.2s5 1.4 5.8 4.2" stroke="#167754" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {label}
           </span>
-        )}
+        </Link>
         <button
           type="button"
           onClick={logout}
