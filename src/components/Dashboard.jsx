@@ -629,8 +629,6 @@ export default function Dashboard({ user }) {
             </div>
           </header>
 
-          <SanctuaryLock user={user} />
-
           {/* ── MOOD (OPTION A: STEP-BY-STEP POP-OUT FLOW) ── */}
           <div className="qalb-section-1" style={{ margin: "18px 20px 0", border: "1px solid #e2e9df", borderRadius: 20, background: "#ffffff", boxShadow: "0 4px 20px rgba(29, 49, 41, 0.04)", overflow: "hidden" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingRight: 20 }}>
@@ -1094,6 +1092,10 @@ export default function Dashboard({ user }) {
               </div>
             </div>
           )}
+
+          <div style={{ marginTop: 18 }}>
+            <SanctuaryLock user={user} />
+          </div>
 
           {/* ── BOTTOM NAV ── */}
           <BottomNav />

@@ -388,12 +388,6 @@ export default function WeeklyDigest({ user }) {
             </p>
           </header>
 
-          <SanctuaryLock
-            user={user}
-            onUnlocked={() => setReloadKey((k) => k + 1)}
-            onLocked={() => setReloadKey((k) => k + 1)}
-          />
-
           <section className="qalb-digest-hero">
             <div className="qalb-digest-top">
               <div>
@@ -632,6 +626,13 @@ export default function WeeklyDigest({ user }) {
               </p>
             )}
           </section>
+          <div style={{ marginTop: 18 }}>
+            <SanctuaryLock
+              user={user}
+              onUnlocked={() => setReloadKey((k) => k + 1)}
+              onLocked={() => setReloadKey((k) => k + 1)}
+            />
+          </div>
         </div>
 
         {/* ── BOTTOM NAV ── */}

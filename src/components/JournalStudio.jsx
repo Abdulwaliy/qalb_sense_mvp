@@ -521,9 +521,6 @@ export default function JournalStudio({ user }) {
             </p>
           </header>
 
-          {/* ── CLIENT-SIDE ENCRYPTION LOCK / SETUP ── */}
-          <SanctuaryLock user={user} />
-
           {/* ── CURRENT MOOD CONTEXT BAR ── */}
           <div style={{ margin: "0 20px 14px", padding: "12px 16px", borderRadius: 16, background: "#ffffff", border: "1px solid #e2e9df", boxShadow: "0 2px 10px rgba(29,49,41,0.03)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
@@ -1203,6 +1200,9 @@ export default function JournalStudio({ user }) {
             </div>,
             document.body
           )}
+          <div style={{ marginTop: 18 }}>
+            <SanctuaryLock user={user} />
+          </div>
         </div>
 
         {/* ── BOTTOM NAV ── */}

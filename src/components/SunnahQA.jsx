@@ -476,12 +476,6 @@ export default function SunnahQA({ user }) {
             />
           </header>
 
-          <SanctuaryLock
-            user={user}
-            onUnlocked={() => setVaultReloadKey((k) => k + 1)}
-            onLocked={() => setVaultReloadKey((k) => k + 1)}
-          />
-
           {saveNotice && (
             <div
               role="status"
@@ -1030,6 +1024,13 @@ export default function SunnahQA({ user }) {
               )}
             </div>
           )}
+          <div style={{ marginTop: 18 }}>
+            <SanctuaryLock
+              user={user}
+              onUnlocked={() => setVaultReloadKey((k) => k + 1)}
+              onLocked={() => setVaultReloadKey((k) => k + 1)}
+            />
+          </div>
         </div>
 
         {/* ── BOTTOM NAV ── */}

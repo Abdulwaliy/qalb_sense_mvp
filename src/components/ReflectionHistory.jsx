@@ -432,14 +432,6 @@ export default function ReflectionHistory({ user }) {
             )}
           </header>
 
-          {!loading && (
-            <SanctuaryLock
-              user={user}
-              onUnlocked={() => setReloadKey((k) => k + 1)}
-              onLocked={() => setReloadKey((k) => k + 1)}
-            />
-          )}
-
           {/* ── LOADING ── */}
           {loading && (
             <div className="qalb-loading">
@@ -635,6 +627,16 @@ export default function ReflectionHistory({ user }) {
           text={null}
           journalContent={activeJournalModal?.journalContent || activeJournalModal?.journal || ""}
         />
+
+        {!loading && (
+          <div style={{ marginTop: 18 }}>
+            <SanctuaryLock
+              user={user}
+              onUnlocked={() => setReloadKey((k) => k + 1)}
+              onLocked={() => setReloadKey((k) => k + 1)}
+            />
+          </div>
+        )}
 
         {/* ── BOTTOM NAV ── */}
         <BottomNav />
