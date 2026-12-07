@@ -3,6 +3,7 @@ import { auth, db } from "./firebase.js";
 import { getUserMoods } from "./moodService.js";
 import { getUserReflections } from "./reflectionService.js";
 import { getPublishedBlogs, getUserBlogReads } from "./blogService.js";
+import { getUserAskHistory } from "./askHistoryService.js";
 import { encryptText, decryptText, isEncryptedValue, isVaultUnlocked, VaultLockedError } from "../utils/crypto.js";
 import { hasSunnahStep, isSunnahStepPracticed } from "../utils/sunnahStep.js";
 
@@ -143,20 +144,16 @@ function extractQAThemes(qaList = []) {
     .map(([theme]) => theme);
 }
 
-function getSunnahQAHistory(userId, sevenDaysAgo) {
+async function getSunnahQAHistory(userId, sevenDaysAgo) {
   try {
-    if (typeof localStorage === "undefined") {
+    if (!userId) {
       return { allQAs: [], weeklySunnahQAs: [], earlierSunnahQAs: [], sunnahQAThemes: [] };
     }
-    const uid = userId || "guest";
-    const histRaw = localStorage.getItem(`qalbsense_sunnah_qa_history_${uid}`);
-    const recentRaw = localStorage.getItem(`qalbsense_sunnah_qa_recent_${uid}`);
-    const parsedHist = histRaw ? JSON.parse(histRaw) : [];
-    const parsedRecent = recentRaw ? JSON.parse(recentRaw) : [];
+    const stored = await getUserAskHistory(userId, { maxItems: 60 });
     const mergedMap = new Map();
-    for (const item of [...(Array.isArray(parsedHist) ? parsedHist : []), ...(Array.isArray(parsedRecent) ? parsedRecent : [])]) {
+    for (const item of stored) {
       const qText = String(item?.question || "").trim();
-      if (!qText || mergedMap.has(qText)) continue;
+      if (!qText || isLockedPlaceholder(qText) || mergedMap.has(qText)) continue;
       mergedMap.set(qText, {
         question: qText,
         askedAt: item.askedAt || Date.now(),
@@ -221,7 +218,7 @@ export async function retrieveWeeklyContext(userId) {
     ? buildTopMoods(allMoods, allReflections)
     : [];
 
-  const { allQAs, weeklySunnahQAs, earlierSunnahQAs, sunnahQAThemes } = getSunnahQAHistory(userId, sevenDaysAgo);
+  const { allQAs, weeklySunnahQAs, earlierSunnahQAs, sunnahQAThemes } = await getSunnahQAHistory(userId, sevenDaysAgo);
 
   const stepsOfferedCount = weeklyReflections.filter(hasSunnahStep).length;
   const practicedCount = weeklyReflections.filter(isSunnahStepPracticed).length;

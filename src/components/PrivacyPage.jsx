@@ -330,7 +330,7 @@ export default function PrivacyPage({ user = null }) {
                     ],
                     [
                       "Ask QalbSense saved history",
-                      "Stored locally per account in browser localStorage with a 30-day rolling retention window so your past questions remain available when you sign back in (signing out clears vault keys and drafts, not your saved Ask QalbSense history).",
+                      "Encrypted in your browser (AES-256-GCM) and stored under your account in Cloud Firestore so it persists across sign-outs, browsers, and devices (and powers Weekly Mirror via the same encrypted pathway). You can delete any individual conversation or clear your entire Ask QalbSense history at any time.",
                     ],
                     [
                       "Voice dictation (Speak button)",

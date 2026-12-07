@@ -46,6 +46,14 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    match /askHistory/{docId} {
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.encrypted == true;
+      allow update: if false;
+    }
+
     match /moods/{docId} {
       allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;

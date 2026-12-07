@@ -1,14 +1,22 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { askSunnahQA, fetchSunnahSuggestions, submitSunnahQAFeedback } from "../services/aiService.js";
+import {
+  clearUserAskHistory,
+  deleteAskHistoryItem,
+  getUserAskHistory,
+  saveAskHistoryItem,
+} from "../services/askHistoryService.js";
 import { getUserMoods } from "../services/moodService.js";
 import { getUserJournals } from "../services/journalService.js";
 import { logout } from "../services/authService.js";
+import { isVaultLockedError } from "../utils/crypto.js";
 import { getLandingUrl } from "../utils/domain.js";
 import { MOOD_META_MAP } from "../constants/moods.js";
 import TabAyahBanner from "./TabAyahBanner.jsx";
 import AyahActions from "./AyahActions.jsx";
 import BottomNav from "./BottomNav.jsx";
+import SanctuaryLock from "./SanctuaryLock.jsx";
 import { AppTopBar } from "./BrandLogo.jsx";
 
 const QUESTION_BANK = [
@@ -178,11 +186,11 @@ function FormattedAnswer({ text }) {
 }
 
 export default function SunnahQA({ user }) {
-  const recentKey = `qalbsense_sunnah_qa_recent_${user?.uid || "guest"}`;
-  const historyKey = `qalbsense_sunnah_qa_history_${user?.uid || "guest"}`;
   const suggestionsCacheKey = `qalbsense_sunnah_ai_suggestions_${user?.uid || "guest"}`;
 
   const [question, setQuestion] = useState("");
+  const [vaultReloadKey, setVaultReloadKey] = useState(0);
+  const [saveNotice, setSaveNotice] = useState("");
   const [shuffleOffset, setShuffleOffset] = useState(0);
   const [useHeartContext, setUseHeartContext] = useState(true);
   const [tazkiyahTopic, setTazkiyahTopic] = useState("All");
@@ -202,14 +210,32 @@ export default function SunnahQA({ user }) {
   const [openAyahDrawer, setOpenAyahDrawer] = useState(false);
   const [qaFeedbackMap, setQaFeedbackMap] = useState({});
   const [copiedId, setCopiedId] = useState(null);
-  const [recentQAs, setRecentQAs] = useState(() => {
-    try {
-      const saved = localStorage.getItem(recentKey);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
+  const [recentQAs, setRecentQAs] = useState([]);
+
+  // Load encrypted, account-persistent Ask QalbSense history from Firestore
+  useEffect(() => {
+    if (!user?.uid) {
+      setRecentQAs([]);
+      return;
     }
-  });
+    // Remove any legacy browser-only localStorage copies
+    try {
+      localStorage.removeItem(`qalbsense_sunnah_qa_recent_${user.uid}`);
+      localStorage.removeItem(`qalbsense_sunnah_qa_history_${user.uid}`);
+    } catch { /* ignore */ }
+
+    let cancelled = false;
+    getUserAskHistory(user.uid, { maxItems: 20 })
+      .then((items) => {
+        if (!cancelled) setRecentQAs(items);
+      })
+      .catch(() => {
+        if (!cancelled) setRecentQAs([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, vaultReloadKey]);
 
   useEffect(() => {
     try {
@@ -259,12 +285,6 @@ export default function SunnahQA({ user }) {
       cancelled = true;
     };
   }, [user]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(recentKey, JSON.stringify(recentQAs.slice(0, 4)));
-    } catch { /* ignore */ }
-  }, [recentQAs, recentKey]);
 
   // AI-generated questions (personalized when heart context is enabled, general Islamic psychology otherwise)
   useEffect(() => {
@@ -389,28 +409,25 @@ export default function SunnahQA({ user }) {
       if (data?.outOfScope) {
         setOutOfScopeMsg(data.message);
       } else {
-        const entry = { question: q, ...data, askedAt: Date.now() };
+        setSaveNotice("");
+        const topics = Array.from(new Set((data?.sources || []).map((s) => s.theme).filter(Boolean))).slice(0, 3);
+        let entry = { question: q, ...data, topics, askedAt: Date.now() };
+        if (user?.uid) {
+          try {
+            const saved = await saveAskHistoryItem(user.uid, entry);
+            if (saved) entry = saved;
+          } catch (saveErr) {
+            if (isVaultLockedError(saveErr)) {
+              setSaveNotice(
+                "Answer shown — unlock your Sanctuary Vault above to save conversations encrypted to your account."
+              );
+            } else {
+              console.warn("Could not save Ask QalbSense history:", saveErr);
+            }
+          }
+        }
         setResult(entry);
-        setRecentQAs((prev) => [entry, ...prev.filter((item) => item.question !== q)].slice(0, 4));
-        try {
-          const existingRaw = localStorage.getItem(historyKey);
-          const existing = existingRaw ? JSON.parse(existingRaw) : [];
-          const logItem = {
-            question: q,
-            askedAt: entry.askedAt,
-            ayahSource: data?.verifiedAyah?.source || "",
-            sources: (data?.sources || []).map((s) => s.source).slice(0, 3),
-            topics: Array.from(new Set((data?.sources || []).map((s) => s.theme).filter(Boolean))).slice(0, 2),
-          };
-          const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
-          const nextHistory = [
-            logItem,
-            ...(Array.isArray(existing) ? existing : []).filter(
-              (item) => item?.question && item.question !== q && (item.askedAt || 0) >= thirtyDaysAgo
-            ),
-          ].slice(0, 40);
-          localStorage.setItem(historyKey, JSON.stringify(nextHistory));
-        } catch { /* ignore */ }
+        setRecentQAs((prev) => [entry, ...prev.filter((item) => item.id !== entry.id && item.question !== q)].slice(0, 20));
       }
     } catch (err) {
       setError(err.message || "Could not answer right now. Please try again.");
@@ -458,6 +475,30 @@ export default function SunnahQA({ user }) {
               reference="Surah An-Nahl 16:43"
             />
           </header>
+
+          <SanctuaryLock
+            user={user}
+            onUnlocked={() => setVaultReloadKey((k) => k + 1)}
+            onLocked={() => setVaultReloadKey((k) => k + 1)}
+          />
+
+          {saveNotice && (
+            <div
+              role="status"
+              style={{
+                margin: "0 20px 12px",
+                padding: "10px 14px",
+                borderRadius: 12,
+                background: "#fdf8ec",
+                border: "1px solid #eed9a8",
+                color: "#7a5b14",
+                fontSize: 12,
+                lineHeight: 1.5,
+              }}
+            >
+              🔒 {saveNotice}
+            </div>
+          )}
 
           {/* ── QUESTION COMPOSER ── */}
           <section className="qalb-card">
@@ -689,32 +730,73 @@ export default function SunnahQA({ user }) {
                 <section style={{ margin: "0 20px 18px" }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, paddingLeft: 2 }}>
                     <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#718276" }}>
-                      Recent Questions
+                      Saved Questions ({recentQAs.length})
                     </span>
                     <button
                       type="button"
-                      onClick={() => setRecentQAs([])}
+                      onClick={async () => {
+                        if (!user?.uid) return;
+                        try {
+                          await clearUserAskHistory(user.uid);
+                          setRecentQAs([]);
+                        } catch {
+                          setError("Could not clear saved history right now.");
+                        }
+                      }}
                       className="qalb-clear-link"
                     >
-                      Clear
+                      Clear all
                     </button>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                     {recentQAs.map((item, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => { setQuestion(item.question); setResult(item); setOpenSourceIdx(null); setOpenAyahDrawer(false); }}
-                        className="qalb-recent-btn"
-                      >
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                          <IconClock />
-                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {item.question}
+                      <div key={item.id || i} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <button
+                          type="button"
+                          disabled={item.isLocked}
+                          onClick={() => { setQuestion(item.question); setResult(item); setOpenSourceIdx(null); setOpenAyahDrawer(false); }}
+                          className="qalb-recent-btn"
+                          style={{ flex: 1, minWidth: 0, opacity: item.isLocked ? 0.7 : 1 }}
+                        >
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                            <IconClock />
+                            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {item.question}
+                            </span>
                           </span>
-                        </span>
-                        <span style={{ color: "#167754", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>Open</span>
-                      </button>
+                          <span style={{ color: "#167754", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>
+                            {item.isLocked ? "Locked" : "Open"}
+                          </span>
+                        </button>
+                        {item.id && (
+                          <button
+                            type="button"
+                            aria-label="Delete saved question"
+                            title="Delete conversation"
+                            onClick={async () => {
+                              try {
+                                await deleteAskHistoryItem(item.id);
+                                setRecentQAs((prev) => prev.filter((x) => x.id !== item.id));
+                              } catch {
+                                setError("Could not delete that conversation.");
+                              }
+                            }}
+                            style={{
+                              width: 30,
+                              height: 30,
+                              borderRadius: 10,
+                              border: "1px solid #e2e9df",
+                              background: "#ffffff",
+                              color: "#718276",
+                              fontSize: 12,
+                              cursor: "pointer",
+                              flexShrink: 0,
+                            }}
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
                     ))}
                   </div>
                 </section>
