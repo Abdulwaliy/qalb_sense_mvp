@@ -6,8 +6,36 @@ const LAST_UPDATED = "December 2026";
 
 export default function PrivacyPage({ user = null }) {
   const navigate = useNavigate();
-  const [consentState, setConsentState] = useState({ loading: Boolean(user), granted: false, version: null, currentVersion: "2026-12-v1", error: "" });
+  const [consentState, setConsentState] = useState({
+    loadState: user ? "loading" : "idle", // "idle" | "loading" | "loaded" | "error"
+    granted: false,
+    version: null,
+    currentVersion: "2026-12-v1",
+    error: "",
+  });
   const [savingConsent, setSavingConsent] = useState(false);
+
+  const loadConsent = () => {
+    if (!user?.uid) return;
+    setConsentState((prev) => ({ ...prev, loadState: "loading", error: "" }));
+    getAiConsentStatus()
+      .then((res) => {
+        setConsentState({
+          loadState: "loaded",
+          granted: Boolean(res.granted),
+          version: res.version || null,
+          currentVersion: res.currentVersion || "2026-12-v1",
+          error: "",
+        });
+      })
+      .catch((err) => {
+        setConsentState((prev) => ({
+          ...prev,
+          loadState: "error",
+          error: err?.message || "Could not reach the server to verify your AI consent status.",
+        }));
+      });
+  };
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -16,7 +44,7 @@ export default function PrivacyPage({ user = null }) {
       .then((res) => {
         if (!cancelled) {
           setConsentState({
-            loading: false,
+            loadState: "loaded",
             granted: Boolean(res.granted),
             version: res.version || null,
             currentVersion: res.currentVersion || "2026-12-v1",
@@ -24,9 +52,13 @@ export default function PrivacyPage({ user = null }) {
           });
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!cancelled) {
-          setConsentState((prev) => ({ ...prev, loading: false }));
+          setConsentState((prev) => ({
+            ...prev,
+            loadState: "error",
+            error: err?.message || "Could not reach the server to verify your AI consent status.",
+          }));
         }
       });
     return () => {
@@ -44,7 +76,7 @@ export default function PrivacyPage({ user = null }) {
         else localStorage.removeItem(key);
       } catch { /* ignore */ }
       setConsentState({
-        loading: false,
+        loadState: "loaded",
         granted: Boolean(res.granted),
         version: res.version || null,
         currentVersion: res.currentVersion || "2026-12-v1",
@@ -293,8 +325,12 @@ export default function PrivacyPage({ user = null }) {
                       "Sends short excerpts (up to 140 characters each) of up to your last 5 reflections, along with recent mood themes, over HTTPS for Gemini semantic retrieval and weekly digest generation.",
                     ],
                     [
-                      "Unsaved journal drafts & Ask QalbSense session history",
+                      "Unsaved journal drafts",
                       "Held temporarily in browser sessionStorage while this tab is open; automatically cleared when the tab closes, on save, or on sign-out.",
+                    ],
+                    [
+                      "Ask QalbSense saved history",
+                      "Stored locally per account in browser localStorage with a 30-day rolling retention window so your past questions remain available when you sign back in (signing out clears vault keys and drafts, not your saved Ask QalbSense history).",
                     ],
                     [
                       "Voice dictation (Speak button)",
@@ -414,23 +450,66 @@ export default function PrivacyPage({ user = null }) {
                   margin: "6px 0 14px",
                   padding: "14px 16px",
                   borderRadius: 14,
-                  background: consentState.granted ? "#eef6f0" : "#fdf8ec",
-                  border: `1px solid ${consentState.granted ? "#cfe6d8" : "#eed9a8"}`,
+                  background:
+                    consentState.loadState === "error"
+                      ? "#fdf2f0"
+                      : consentState.granted
+                      ? "#eef6f0"
+                      : "#fdf8ec",
+                  border: `1px solid ${
+                    consentState.loadState === "error"
+                      ? "#efc5be"
+                      : consentState.granted
+                      ? "#cfe6d8"
+                      : "#eed9a8"
+                  }`,
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
                   <div>
                     <div style={{ fontSize: 13.5, fontWeight: 700, color: "#132a20" }}>
                       Server-Enforced AI Processing Consent:{" "}
-                      <span style={{ color: consentState.granted ? "#167754" : "#8a5a00" }}>
-                        {consentState.loading ? "Checking…" : consentState.granted ? "Enabled" : "Not Granted / Withdrawn"}
+                      <span
+                        style={{
+                          color:
+                            consentState.loadState === "error"
+                              ? "#b43225"
+                              : consentState.granted
+                              ? "#167754"
+                              : "#8a5a00",
+                        }}
+                      >
+                        {consentState.loadState === "loading"
+                          ? "Checking…"
+                          : consentState.loadState === "error"
+                          ? "Status Unavailable (Connection Error)"
+                          : consentState.granted
+                          ? "Enabled"
+                          : "Not Granted / Withdrawn"}
                       </span>
                     </div>
                     <div style={{ fontSize: 12, color: "#4d675b", marginTop: 2 }}>
-                      Policy version: <code>{consentState.currentVersion}</code> · Withdrawing consent blocks all server-side AI reflection, Ask QalbSense, and Weekly Mirror requests while keeping Save-only encrypted journaling active.
+                      Policy version: <code>{consentState.currentVersion}</code> · Withdrawing consent takes effect immediately across all servers while keeping Save-only encrypted journaling active.
                     </div>
                   </div>
-                  {!consentState.loading && (
+                  {consentState.loadState === "error" ? (
+                    <button
+                      type="button"
+                      onClick={loadConsent}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: 10,
+                        border: "1px solid #b43225",
+                        background: "#ffffff",
+                        color: "#b43225",
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Retry
+                    </button>
+                  ) : consentState.loadState === "loaded" ? (
                     <button
                       type="button"
                       disabled={savingConsent}
@@ -452,7 +531,7 @@ export default function PrivacyPage({ user = null }) {
                         ? "Withdraw AI Consent"
                         : "Grant AI Consent"}
                     </button>
-                  )}
+                  ) : null}
                 </div>
                 {consentState.error && (
                   <div style={{ marginTop: 8, fontSize: 12, color: "#b43225", fontWeight: 600 }}>

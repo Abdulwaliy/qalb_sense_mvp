@@ -437,13 +437,10 @@ export function lockVault(uid) {
 
 export function clearLocalUserSession() {
   try {
+    // Clear active vault keys and unsaved session drafts on sign-out,
+    // while preserving account-scoped Ask QalbSense 30-day saved history.
     Object.keys(sessionStorage).forEach((k) => {
-      if (
-        k.startsWith("qalbsense_vault_key_") ||
-        k.startsWith("qalbsense_journal_draft_") ||
-        k.startsWith("qalbsense_sunnah_qa_recent_") ||
-        k.startsWith("qalbsense_sunnah_qa_history_")
-      ) {
+      if (k.startsWith("qalbsense_vault_key_") || k.startsWith("qalbsense_journal_draft_")) {
         sessionStorage.removeItem(k);
       }
     });
@@ -452,8 +449,6 @@ export function clearLocalUserSession() {
         k.startsWith("qalbsense_journal_draft_") ||
         k.startsWith("qalbsense_latest_mood_") ||
         k.startsWith("qalbsense_last_ayah_") ||
-        k.startsWith("qalbsense_sunnah_qa_recent_") ||
-        k.startsWith("qalbsense_sunnah_qa_history_") ||
         k.startsWith("qalbsense_sunnah_ai_suggestions_") ||
         k === "qalbsense_email_link_pending"
       ) {

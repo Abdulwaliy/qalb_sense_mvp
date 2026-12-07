@@ -145,60 +145,69 @@ setInterval(() => {
 }, 15 * 60 * 1000).unref();
 
 /* ---------------- Firebase ID-Token Verification Middleware ---------------- */
-export async function requireFirebaseAuth(req, res, next) {
-  const ip = getClientIp(req);
-  const authHeader = String(req.headers.authorization || "");
-  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+export function createRequireFirebaseAuth({ verifyToken, isConfigured } = {}) {
+  return async function requireFirebaseAuth(req, res, next) {
+    const ip = getClientIp(req);
+    const authHeader = String(req.headers.authorization || "");
+    const match = authHeader.match(/^Bearer\s+(.+)$/i);
 
-  if (!match || !match[1]) {
-    abuseMetrics.authFailures += 1;
-    logSecurityEvent("auth_missing_token", { route: req.path, ip });
-    return res.status(401).json({
-      error: "Please sign in to your QalbSense account to use this feature.",
-    });
-  }
-
-  if (!isFirebaseAdminConfigured()) {
-    logSecurityEvent("auth_admin_unconfigured", { route: req.path });
-    return res.status(503).json({
-      error: "Authentication verification service is not configured on the server.",
-    });
-  }
-
-  try {
-    const decoded = await getAdminAuth().verifyIdToken(match[1].trim());
-    if (!decoded.email_verified) {
-      abuseMetrics.unverifiedEmailBlocks += 1;
-      logSecurityEvent("auth_unverified_email", { route: req.path, ip, uid: decoded.uid });
-      return res.status(403).json({
-        error: "Please verify your email address before using QalbSense AI features.",
-        code: "EMAIL_NOT_VERIFIED",
+    if (!match || !match[1]) {
+      abuseMetrics.authFailures += 1;
+      logSecurityEvent("auth_missing_token", { route: req.path, ip });
+      return res.status(401).json({
+        error: "Please sign in to your QalbSense account to use this feature.",
       });
     }
-    req.user = {
-      uid: decoded.uid,
-      emailVerified: true,
-    };
-    return next();
-  } catch (err) {
-    abuseMetrics.authFailures += 1;
-    logSecurityEvent("auth_invalid_token", {
-      route: req.path,
-      ip,
-      code: err?.code || "invalid_token",
-    });
-    return res.status(401).json({
-      error: "Your session has expired. Please sign in again.",
-    });
-  }
+
+    const adminReady = isConfigured ? isConfigured() : isFirebaseAdminConfigured();
+    if (!adminReady) {
+      logSecurityEvent("auth_admin_unconfigured", { route: req.path });
+      return res.status(503).json({
+        error: "Authentication verification service is not configured on the server.",
+      });
+    }
+
+    try {
+      const verifier = verifyToken || ((t) => getAdminAuth().verifyIdToken(t));
+      const decoded = await verifier(match[1].trim());
+      if (!decoded.email_verified) {
+        abuseMetrics.unverifiedEmailBlocks += 1;
+        logSecurityEvent("auth_unverified_email", { route: req.path, ip, uid: decoded.uid });
+        return res.status(403).json({
+          error: "Please verify your email address before using QalbSense AI features.",
+          code: "EMAIL_NOT_VERIFIED",
+        });
+      }
+      req.user = {
+        uid: decoded.uid,
+        emailVerified: true,
+      };
+      return next();
+    } catch (err) {
+      abuseMetrics.authFailures += 1;
+      logSecurityEvent("auth_invalid_token", {
+        route: req.path,
+        ip,
+        code: err?.code || "invalid_token",
+      });
+      return res.status(401).json({
+        error: "Your session has expired. Please sign in again.",
+      });
+    }
+  };
 }
 
-/* ---------------- Server-Side AI Consent Enforcement ---------------- */
-const consentCache = new Map(); // uid -> { granted, version, expiresAt }
-const CONSENT_CACHE_TTL_MS = 30 * 1000;
+export const requireFirebaseAuth = createRequireFirebaseAuth();
 
-export function invalidateConsentCache(uid) {
-  if (uid) consentCache.delete(uid);
+/* ---------------- Server-Side AI Consent Enforcement (Immediate, No Stale Cache) ---------------- */
+export function validateConsentPayload(body) {
+  if (!body || typeof body !== "object" || typeof body.granted !== "boolean") {
+    return {
+      valid: false,
+      error: "Field 'granted' must be a strict boolean (true or false).",
+    };
+  }
+  return { valid: true, granted: body.granted };
 }
 
 export async function getAiConsentRecord(uid) {
@@ -215,48 +224,36 @@ export async function getAiConsentRecord(uid) {
   };
 }
 
-export async function requireAiConsent(req, res, next) {
-  const uid = req.user?.uid;
-  if (!uid) {
-    return res.status(401).json({ error: "Authentication required." });
-  }
+export function createRequireAiConsent({ loadConsent } = {}) {
+  return async function requireAiConsent(req, res, next) {
+    const uid = req.user?.uid;
+    if (!uid) {
+      return res.status(401).json({ error: "Authentication required." });
+    }
 
-  const cached = consentCache.get(uid);
-  if (cached && Date.now() < cached.expiresAt) {
-    if (cached.granted) return next();
-    abuseMetrics.consentBlocks += 1;
-    logSecurityEvent("ai_consent_missing", { route: req.path, uid });
-    return res.status(403).json({
-      error: "Please review and accept the AI Privacy Notice before using AI features.",
-      code: "AI_CONSENT_REQUIRED",
-      consentVersion: AI_CONSENT_VERSION,
-    });
-  }
-
-  try {
-    const record = await getAiConsentRecord(uid);
-    consentCache.set(uid, {
-      granted: record.granted,
-      version: record.version,
-      expiresAt: Date.now() + CONSENT_CACHE_TTL_MS,
-    });
-    if (!record.granted) {
-      abuseMetrics.consentBlocks += 1;
-      logSecurityEvent("ai_consent_missing", { route: req.path, uid });
-      return res.status(403).json({
-        error: "Please review and accept the AI Privacy Notice before using AI features.",
-        code: "AI_CONSENT_REQUIRED",
-        consentVersion: AI_CONSENT_VERSION,
+    try {
+      const loader = loadConsent || getAiConsentRecord;
+      const record = await loader(uid);
+      if (!record?.granted || record?.version !== AI_CONSENT_VERSION) {
+        abuseMetrics.consentBlocks += 1;
+        logSecurityEvent("ai_consent_missing", { route: req.path, uid });
+        return res.status(403).json({
+          error: "Please review and accept the AI Privacy Notice before using AI features.",
+          code: "AI_CONSENT_REQUIRED",
+          consentVersion: AI_CONSENT_VERSION,
+        });
+      }
+      return next();
+    } catch (err) {
+      logSecurityEvent("ai_consent_check_error", { route: req.path, uid, message: err.message });
+      return res.status(503).json({
+        error: "Unable to verify AI consent status right now. Please try again.",
       });
     }
-    return next();
-  } catch (err) {
-    logSecurityEvent("ai_consent_check_error", { route: req.path, uid, message: err.message });
-    return res.status(503).json({
-      error: "Unable to verify AI consent status right now. Please try again.",
-    });
-  }
+  };
 }
+
+export const requireAiConsent = createRequireAiConsent();
 
 /* ---------------- Combined Per-IP + Per-User Rate Limit & Daily Quota ---------------- */
 export function createAiGuard({

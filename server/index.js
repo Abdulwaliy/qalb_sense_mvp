@@ -38,10 +38,10 @@ import {
   getAbuseMetrics,
   getAiConsentRecord,
   getClientIp,
-  invalidateConsentCache,
   requireAiConsent,
   requireFirebaseAuth,
   securityErrorHandler,
+  validateConsentPayload,
 } from "./securityMiddleware.js";
 import {
   assessCrisisRisk,
@@ -72,7 +72,9 @@ dotenv.config({ path: path.resolve(__dirname, ".env") });
 dotenv.config();
 
 const app = express();
-app.set("trust proxy", 1);
+// Render sits behind 1 trusted reverse proxy hop; override via TRUST_PROXY_HOPS if topology changes.
+const TRUST_PROXY_HOPS = Number(process.env.TRUST_PROXY_HOPS ?? 1);
+app.set("trust proxy", Number.isFinite(TRUST_PROXY_HOPS) ? TRUST_PROXY_HOPS : 1);
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
@@ -808,7 +810,11 @@ app.get("/api/consent", requireFirebaseAuth, async (req, res) => {
 
 app.post("/api/consent", requireFirebaseAuth, async (req, res) => {
   try {
-    const granted = Boolean(req.body?.granted);
+    const check = validateConsentPayload(req.body);
+    if (!check.valid) {
+      return res.status(400).json({ error: check.error });
+    }
+    const granted = check.granted;
     const db = getAdminFirestore();
     await db
       .collection("users")
@@ -823,7 +829,6 @@ app.post("/api/consent", requireFirebaseAuth, async (req, res) => {
         },
         { merge: true }
       );
-    invalidateConsentCache(req.user.uid);
     return res.json({
       ok: true,
       granted,

@@ -79,7 +79,14 @@ service cloud.firestore {
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
       allow update: if request.auth != null
                     && resource.data.userId == request.auth.uid
-                    && request.resource.data.userId == resource.data.userId;
+                    && request.resource.data.userId == resource.data.userId
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'slug',
+                         'title',
+                         'category',
+                         'linkedMoods',
+                         'readAt'
+                       ]);
     }
 
     match /weeklyDigests/{docId} {
@@ -87,7 +94,21 @@ service cloud.firestore {
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
       allow update: if request.auth != null
                     && resource.data.userId == request.auth.uid
-                    && request.resource.data.userId == resource.data.userId;
+                    && request.resource.data.userId == resource.data.userId
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                         'weekKey',
+                         'summary',
+                         'sunnahQAWrap',
+                         'sunnahQAThemes',
+                         'encryptedTopMoods',
+                         'encrypted',
+                         'encryptionVersion',
+                         'stats',
+                         'readThisWeek',
+                         'recommendedBlog',
+                         'retrievalMode',
+                         'updatedAt'
+                       ]);
     }
   }
 }
