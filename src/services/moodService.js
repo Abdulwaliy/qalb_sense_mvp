@@ -1,22 +1,31 @@
 // src/services/moodService.js
-import { collection, addDoc, getDocs, query, where, doc, updateDoc } from "firebase/firestore";
+import { collection, addDoc, setDoc, getDocs, query, where, doc, updateDoc } from "firebase/firestore";
 import { db } from "./firebase.js";
 import { encryptText, decryptText, isEncryptedValue, VaultLockedError } from "../utils/crypto.js";
 
 const moodCollection = collection(db, "moods");
 
-export async function logMood(userId, mood, note = "") {
+export async function logMood(userId, mood, note = "", idempotencyId = "") {
   try {
     const encMood = await encryptText(mood, userId);
     const encNote = note ? await encryptText(note, userId) : "";
-    const docRef = await addDoc(moodCollection, {
+    const payload = {
       userId,
       mood: encMood,
       note: encNote,
       encrypted: true,
       encryptionVersion: 1,
       timestamp: new Date(),
-    });
+    };
+    if (idempotencyId) {
+      const cleanId = String(idempotencyId).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+      if (cleanId) {
+        const ref = doc(db, "moods", cleanId);
+        await setDoc(ref, payload);
+        return ref.id;
+      }
+    }
+    const docRef = await addDoc(moodCollection, payload);
     return docRef.id;
   } catch (error) {
     console.error("Error logging mood:", error);

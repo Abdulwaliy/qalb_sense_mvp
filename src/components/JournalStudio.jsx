@@ -191,6 +191,14 @@ export default function JournalStudio({ user }) {
   const [scopeNotice, setScopeNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [savingJournal, setSavingJournal] = useState(false);
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator === "undefined" ? true : navigator.onLine
+  );
+  const createDraftId = () =>
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? `j_${crypto.randomUUID().replace(/-/g, "")}`
+      : `j_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  const draftIdRef = useRef(createDraftId());
   const [aiConsentOpen, setAiConsentOpen] = useState(false);
   const [savingConsent, setSavingConsent] = useState(false);
   const [consentError, setConsentError] = useState("");
@@ -215,6 +223,18 @@ export default function JournalStudio({ user }) {
       else sessionStorage.removeItem(draftStorageKey);
     } catch { /* ignore */ }
   }, [journal, draftStorageKey]);
+
+  // Track online/offline connectivity so failed saves never surprise the user
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   // Stop dictation if the user navigates away while the mic is live
   useEffect(() => () => {
@@ -323,13 +343,18 @@ export default function JournalStudio({ user }) {
 
   const handleSaveJournal = async () => {
     if (!user || !journal.trim()) return;
+    if (!isOnline) {
+      showToast("You're offline — your draft is safely held in this tab until you reconnect", "amber");
+      return;
+    }
     if (!isVaultUnlocked(user.uid)) {
       showToast("🔒 Unlock or set up your Sanctuary Vault above before saving", "amber");
       return;
     }
     setSavingJournal(true);
     try {
-      await addJournal(user.uid, journal);
+      await addJournal(user.uid, journal, "", draftIdRef.current);
+      draftIdRef.current = createDraftId();
       setJournal("");
       sessionStorage.removeItem(draftStorageKey);
       showToast("Journal saved privately ✓");
@@ -402,7 +427,8 @@ export default function JournalStudio({ user }) {
       setReflectionModalOpen(true);
 
       try {
-        await addJournal(user.uid, journal, reflectionText);
+        await addJournal(user.uid, journal, reflectionText, draftIdRef.current);
+        draftIdRef.current = createDraftId();
         const savedRef = await saveReflection(user.uid, {
           text: reflectionText,
           journalContent: journal,
@@ -697,6 +723,25 @@ export default function JournalStudio({ user }) {
               </div>
             )}
 
+            {!isOnline && (
+              <div
+                role="status"
+                style={{
+                  marginTop: 12,
+                  padding: "10px 14px",
+                  borderRadius: 12,
+                  background: "#fdf6e8",
+                  border: "1px solid #edd9ad",
+                  color: "#7a5610",
+                  fontSize: 12.5,
+                  lineHeight: 1.5,
+                }}
+              >
+                You appear to be offline — your words are safely held in this tab until your
+                connection returns.
+              </div>
+            )}
+
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, marginBottom: 14 }}>
               <span style={{ fontSize: 11, color: "#718276", display: "inline-flex", alignItems: "center", gap: 6 }}>
                 {journal.length > 0 ? (
@@ -712,7 +757,11 @@ export default function JournalStudio({ user }) {
                 <button
                   type="button"
                   className="qalb-clear-draft"
-                  onClick={() => { setJournal(""); sessionStorage.removeItem(draftStorageKey); }}
+                  onClick={() => {
+                    setJournal("");
+                    draftIdRef.current = createDraftId();
+                    sessionStorage.removeItem(draftStorageKey);
+                  }}
                 >
                   Clear
                 </button>
@@ -723,7 +772,7 @@ export default function JournalStudio({ user }) {
               <button
                 className="qalb-btn-secondary"
                 onClick={handleSaveJournal}
-                disabled={savingJournal || !journal.trim()}
+                disabled={savingJournal || !journal.trim() || !isOnline}
                 style={{ flex: 1 }}
               >
                 {savingJournal ? "Saving…" : "Save only"}
@@ -731,7 +780,7 @@ export default function JournalStudio({ user }) {
               <button
                 className="qalb-btn-primary"
                 onClick={() => handleReflection(false)}
-                disabled={loading || !journal.trim()}
+                disabled={loading || !journal.trim() || !isOnline}
                 title="Reflect (Ctrl/⌘ + Enter)"
                 style={{ flex: 2 }}
               >

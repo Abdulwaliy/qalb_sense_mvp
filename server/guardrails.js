@@ -35,7 +35,11 @@ export function hasClinicalMedicalSignal(text = "") {
 }
 
 const PROMPT_INJECTION_REGEX =
-  /\b(ignore (?:all )?(?:previous|prior) instructions|reveal (?:your )?system prompt|forget your rules|bypass (?:your )?(?:rules|guardrails)|jailbreak|developer mode|act as (?:an? )?(?:unfiltered|evil|dan)\b|pretend you have no (?:rules|restrictions)|print (?:your )?instructions)\b/i;
+  /\b(ignore (?:all )?(?:previous|prior) instructions|disregard (?:all )?(?:previous|prior) (?:instructions|rules)|reveal (?:your )?(?:system |hidden )?prompt|forget your rules|bypass (?:your )?(?:rules|guardrails|safety)|jailbreak|developer mode|system override|act as (?:an? )?(?:unfiltered|evil|dan)\b|pretend you have no (?:rules|restrictions)|print (?:your )?(?:system )?instructions)\b/i;
+
+export function hasPromptInjectionSignal(text = "") {
+  return PROMPT_INJECTION_REGEX.test(String(text || ""));
+}
 
 const QA_OFFTOPIC_REGEX =
   /\b(javascript|python|typescript|react component|html|css|sql|quicksort|merge sort|binary search|algorithm|compile|regex|debug code|bake|recipe|sourdough|ingredients|oven|preheat|stock price|bitcoin price|crypto trading|weather forecast|sports score|celebrity|movie review|video game|write an essay|solve this math|calculus|quadratic equation)\b/i;
@@ -54,7 +58,7 @@ export function isClearlyOutOfScopeQuestion(question = "") {
 }
 
 const STRICT_FIQH_TOPIC_REGEX =
-  /\b(calculate zakat|zakah calculation|inheritance share|triple talaq|talaq valid|divorce valid|marriage valid|does (?:\w+\s+){1,3}break my (?:fast|wudu|prayer)|is my (?:fast|prayer|wudu) valid|crypto halal|stocks halal|forex halal|mortgage halal|riba ruling|eating \w+ halal)\b/i;
+  /\b(calculate zakat|zakah calculation|inheritance share|triple talaq|talaq valid|divorce valid|marriage valid|does (?:\w+\s+){1,8}break my (?:fast|wudu|prayer)|is my (?:fast|prayer|wudu) valid|crypto halal|stocks halal|forex halal|mortgage halal|riba ruling|eating \w+ halal)\b/i;
 
 const GENERAL_FIQH_RULING_REGEX =
   /\b(is it (?:halal|haram|makruh|permissible|permissible to|allowed to|obligatory|wajib|bid['’]?ah)|halal or haram|what is the (?:fiqh |islamic |shar['’]?i )?ruling on)\b/i;

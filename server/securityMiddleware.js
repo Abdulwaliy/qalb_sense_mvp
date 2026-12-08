@@ -1,4 +1,5 @@
 import { getAdminAuth, getAdminFirestore, isFirebaseAdminConfigured } from "./firebaseAdmin.js";
+import { reportServerError } from "./errorMonitor.js";
 
 export const AI_CONSENT_VERSION = "2026-12-v1";
 
@@ -357,5 +358,11 @@ export function securityErrorHandler(err, req, res, next) {
     return res.status(400).json({ error: "Invalid JSON payload." });
   }
 
+  reportServerError({
+    route: req.path,
+    code: err.code || "UNHANDLED_ERROR",
+    message: err.message || "Unexpected server error",
+    status: err.status || 500,
+  });
   return next(err);
 }

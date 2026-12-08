@@ -1,21 +1,30 @@
-import { collection, addDoc, getDocs, query, where } from "firebase/firestore";
+import { collection, addDoc, doc, setDoc, getDocs, query, where } from "firebase/firestore";
 import { db } from "./firebase.js";
 import { encryptText, decryptText, isEncryptedValue } from "../utils/crypto.js";
 
 const journalCollectionRef = collection(db, "journals"); // just once
 
-export async function addJournal(userId, content, reflection = "") {
+export async function addJournal(userId, content, reflection = "", idempotencyId = "") {
   try {
     const encContent = await encryptText(content, userId);
     const encReflection = reflection ? await encryptText(reflection, userId) : "";
-    const docRef = await addDoc(journalCollectionRef, {
+    const payload = {
       userId,
       content: encContent,
       reflection: encReflection,
       encrypted: true,
       encryptionVersion: 1,
       timestamp: new Date(),
-    });
+    };
+    if (idempotencyId) {
+      const cleanId = String(idempotencyId).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+      if (cleanId) {
+        const ref = doc(db, "journals", cleanId);
+        await setDoc(ref, payload);
+        return ref.id;
+      }
+    }
+    const docRef = await addDoc(journalCollectionRef, payload);
     return docRef.id;
   } catch (error) {
     console.error("Error adding journal:", error);
