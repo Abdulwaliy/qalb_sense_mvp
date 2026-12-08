@@ -1,0 +1,561 @@
+/* src/components/WhyWeExistPage.css */
+/* Focused, high-conviction editorial mission page in QalbSense's botanical sanctuary palette */
+
+.wwe-page {
+  min-height: 100vh;
+  background: #ffffff;
+  color: #0d261c;
+  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── 1. HERO & OPENING MANIFESTO ── */
+.wwe-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 68% 55% at 50% 18%, rgba(22, 119, 84, 0.08), transparent 72%),
+    linear-gradient(180deg, #fafcf9 0%, #eff5ef 58%, #f6f3e8 100%);
+  padding: 122px 24px 76px;
+  text-align: center;
+}
+
+.wwe-hero-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.wwe-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #d4e4d9;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #167754;
+  margin-bottom: 20px;
+}
+
+.wwe-eyebrow-ar {
+  font-family: "Amiri", Georgia, serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #0d261c;
+}
+
+.wwe-hero h1 {
+  font-size: clamp(42px, 6.8vw, 64px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  color: #071b12;
+  margin: 0 0 14px;
+}
+
+.wwe-hero h1 em {
+  font-style: italic;
+  font-weight: 700;
+  color: #167754;
+}
+
+.wwe-hero-sub {
+  font-size: clamp(18px, 2.5vw, 23px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.32;
+  color: #167754;
+  margin: 0 auto 28px;
+  max-width: 580px;
+}
+
+.wwe-manifesto {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  max-width: 560px;
+  margin: 0 auto 32px;
+  font-size: 16px;
+  line-height: 1.7;
+  color: #223b2f;
+}
+
+.wwe-manifesto p {
+  margin: 0;
+}
+
+.wwe-staccato {
+  font-size: 17.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #071b12;
+}
+
+.wwe-manifesto strong {
+  color: #071b12;
+  font-weight: 700;
+}
+
+.wwe-hero-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ── 2. TWO HALVES SPLIT (CORE EDUCATION + COMPANION APP) ── */
+.wwe-halves {
+  background: #ffffff;
+  padding: 72px 24px 68px;
+}
+
+.wwe-halves-inner {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.wwe-badge-wrap {
+  text-align: center;
+  margin-bottom: 36px;
+}
+
+.wwe-sticker {
+  display: inline-block;
+  position: relative;
+  background: #167754;
+  color: #ffffff;
+  font-size: clamp(20px, 2.8vw, 25px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  padding: 9px 24px;
+  border-radius: 10px;
+  transform: rotate(-2deg);
+  box-shadow: 0 12px 26px rgba(22, 119, 84, 0.2);
+  margin-bottom: 16px;
+}
+
+.wwe-sticker-star {
+  position: absolute;
+  top: -11px;
+  right: -11px;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #0d261c;
+  color: #e6c67c;
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+}
+
+.wwe-badge-sub {
+  font-size: 16px;
+  color: #365043;
+  margin: 0;
+}
+
+.wwe-badge-sub strong {
+  color: #071b12;
+}
+
+.wwe-halves-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.wwe-half-card {
+  border-radius: 20px;
+  padding: 32px 30px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.wwe-half-card:hover {
+  transform: translateY(-3px);
+}
+
+.wwe-half-card.core {
+  background: #f7f5ed;
+  border: 1.5px solid #e1dccb;
+  box-shadow: 0 10px 28px rgba(7, 27, 18, 0.04);
+}
+
+.wwe-half-card.core:hover {
+  box-shadow: 0 16px 36px rgba(7, 27, 18, 0.08);
+}
+
+.wwe-half-card.companion {
+  background: #0c231a;
+  border: 1.5px solid #163a2b;
+  color: #e9f3ed;
+  box-shadow: 0 14px 34px rgba(7, 27, 18, 0.14);
+}
+
+.wwe-half-card.companion:hover {
+  box-shadow: 0 20px 44px rgba(7, 27, 18, 0.22);
+}
+
+.wwe-half-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 14px;
+  width: fit-content;
+}
+
+.wwe-half-card.core .wwe-half-tag {
+  background: #e7f3ec;
+  color: #167754;
+}
+
+.wwe-half-card.companion .wwe-half-tag {
+  background: rgba(230, 198, 124, 0.16);
+  color: #e6c67c;
+}
+
+.wwe-half-card h3 {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin: 0 0 10px;
+  line-height: 1.2;
+}
+
+.wwe-half-card.core h3 {
+  color: #071b12;
+}
+
+.wwe-half-card.companion h3 {
+  color: #ffffff;
+}
+
+.wwe-half-desc {
+  font-size: 15px;
+  line-height: 1.65;
+  margin: 0 0 18px;
+}
+
+.wwe-half-card.core .wwe-half-desc {
+  color: #2f4a3d;
+}
+
+.wwe-half-card.companion .wwe-half-desc {
+  color: #b7d0c3;
+}
+
+.wwe-half-points {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.wwe-half-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.wwe-half-card.core .wwe-half-points {
+  color: #243d31;
+}
+
+.wwe-half-card.companion .wwe-half-points {
+  color: #d6e7de;
+}
+
+.wwe-half-dot {
+  font-size: 11px;
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.wwe-half-card.core .wwe-half-dot {
+  color: #167754;
+}
+
+.wwe-half-card.companion .wwe-half-dot {
+  color: #6ed3a7;
+}
+
+.wwe-half-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  width: fit-content;
+  padding-bottom: 2px;
+  transition: gap 0.18s ease, opacity 0.18s ease;
+}
+
+.wwe-half-link:hover {
+  gap: 10px;
+}
+
+.wwe-half-card.core .wwe-half-link {
+  color: #167754;
+  border-bottom: 1.5px solid rgba(22, 119, 84, 0.35);
+}
+
+.wwe-half-card.companion .wwe-half-link {
+  color: #6ed3a7;
+  border-bottom: 1.5px solid rgba(110, 211, 167, 0.38);
+}
+
+/* ── 3. WHAT WE STAND BY (CRISP 2x2 HAIRLINE GRID) ── */
+.wwe-principles {
+  background: #f6f4ec;
+  padding: 72px 24px 76px;
+}
+
+.wwe-principles-inner {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.wwe-section-title {
+  font-size: clamp(28px, 4vw, 38px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #071b12;
+  margin: 0 0 38px;
+  line-height: 1.12;
+}
+
+.wwe-principles-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px 52px;
+}
+
+.wwe-principle-item {
+  border-top: 1px solid #cfc9b8;
+  padding-top: 18px;
+}
+
+.wwe-principle-item h3 {
+  font-size: 18.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #167754;
+  margin: 0 0 9px;
+}
+
+.wwe-principle-item p {
+  font-size: 15px;
+  line-height: 1.66;
+  color: #294235;
+  margin: 0 0 10px;
+}
+
+.wwe-principle-closer {
+  font-weight: 700;
+  color: #071b12 !important;
+  margin: 0 !important;
+  font-size: 14.5px !important;
+}
+
+/* ── 4. WHY IT MATTERS CARD + CLOSING STANDARD ── */
+.wwe-closing {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f6f1 48%, #f4efe0 100%);
+  padding: 68px 24px 104px;
+}
+
+.wwe-mission-card {
+  max-width: 780px;
+  margin: 0 auto 56px;
+  border: 1.5px solid #d7e4db;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 14px 36px rgba(7, 27, 18, 0.05);
+}
+
+.wwe-mission-head {
+  background: #f6f4ec;
+  border-bottom: 1px solid #e4dfd0;
+  padding: 16px 24px;
+  text-align: center;
+}
+
+.wwe-mission-head h2 {
+  margin: 0;
+  font-size: clamp(20px, 2.8vw, 24px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #167754;
+}
+
+.wwe-mission-body {
+  padding: 28px 26px 32px;
+  text-align: center;
+}
+
+.wwe-pill-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  max-width: 640px;
+  margin: 0 auto 22px;
+}
+
+.wwe-pill {
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 9px 15px;
+  border-radius: 8px;
+  letter-spacing: -0.01em;
+}
+
+.wwe-pill.dark {
+  background: #0d261c;
+  color: #f4f8f4;
+}
+
+.wwe-pill.emerald {
+  background: #167754;
+  color: #ffffff;
+}
+
+.wwe-mission-summary {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #0d261c;
+}
+
+.wwe-mission-summary span {
+  color: #167754;
+  font-weight: 700;
+}
+
+.wwe-closing-inner {
+  max-width: 580px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.wwe-closing-inner h2 {
+  font-size: clamp(32px, 5vw, 46px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  margin: 0 0 18px;
+  line-height: 1.1;
+  color: #071b12;
+}
+
+.wwe-closing-inner h2 span {
+  color: #167754;
+}
+
+.wwe-closing-inner p {
+  font-size: 16px;
+  line-height: 1.72;
+  color: #243d31;
+  margin: 0 0 14px;
+}
+
+.wwe-closing-cta-line {
+  margin-top: 18px !important;
+  font-size: 17.5px !important;
+  font-weight: 600;
+  color: #071b12 !important;
+}
+
+.wwe-inline-cta {
+  color: #167754;
+  font-style: italic;
+  font-weight: 800;
+  text-decoration: none;
+  border-bottom: 2px solid #167754;
+  padding-bottom: 1px;
+}
+
+.wwe-closing-actions {
+  margin-top: 26px;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.wwe-btn-primary {
+  text-decoration: none;
+  background: #167754;
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 700;
+  padding: 12px 24px;
+  border-radius: 999px;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.wwe-btn-primary:hover {
+  background: #0d5a3e;
+  transform: translateY(-1px);
+}
+
+.wwe-btn-secondary {
+  text-decoration: none;
+  background: #ffffff;
+  color: #0d261c;
+  border: 1.5px solid #cbd9cf;
+  font-size: 14.5px;
+  font-weight: 700;
+  padding: 11px 22px;
+  border-radius: 999px;
+  transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.wwe-btn-secondary:hover {
+  border-color: #167754;
+  color: #167754;
+  transform: translateY(-1px);
+}
+
+/* ── RESPONSIVE ── */
+@media (max-width: 780px) {
+  .wwe-hero {
+    padding: 108px 20px 60px;
+  }
+
+  .wwe-halves-grid,
+  .wwe-principles-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .wwe-half-card {
+    padding: 26px 22px 24px;
+  }
+
+  .wwe-mission-body {
+    padding: 22px 18px 26px;
+  }
+}

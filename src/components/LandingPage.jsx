@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import AppPreviewShowcase from "./AppPreviewShowcase.jsx";
+import { PublicFooter, PublicHeader } from "./PublicLayout.jsx";
 import "./LandingPage.css";
 
 function BrandMark() {
@@ -84,8 +85,6 @@ const HEART_CARDS = [
 function LandingPage() {
   const [whyMode, setWhyMode] = useState("struggle");
   const [mobileCardIdx, setMobileCardIdx] = useState(0);
-  const [donateNotice, setDonateNotice] = useState(false);
-  const donateUrl = String(import.meta.env.VITE_DONATE_URL || "").trim();
   const isCure = whyMode === "cure";
 
   const stepFlashcard = (dir) => {
@@ -121,21 +120,7 @@ function LandingPage() {
       </div>
 
       {/* ── HEADER ── */}
-      <header className="landing-header">
-        <Link className="landing-brand" to="/" aria-label="QalbSense home">
-          <BrandMark />
-          <span>qalb<span className="landing-brand-accent">sense</span></span>
-        </Link>
-        <nav className="landing-nav" aria-label="Main navigation">
-          <a href="#home">Home</a>
-          <a href="#approach">Our Approach</a>
-          <Link to="/blog">Tazkiyah Blog</Link>
-          <a href="#privacy">Privacy</a>
-        </nav>
-        <Link className="landing-nav-cta" to="/waitlist">
-          Join the Waitlist <span aria-hidden="true">→</span>
-        </Link>
-      </header>
+      <PublicHeader />
 
       {/* ── 1. HERO ── */}
       <section className="landing-hero" id="home">
@@ -450,70 +435,7 @@ function LandingPage() {
       </section>
 
       {/* ── FOOTER ── */}
-      <footer className="landing-footer">
-        <div className="landing-footer-inner">
-          <div className="landing-footer-top">
-            <nav className="landing-footer-col" aria-label="Explore sections">
-              <span className="landing-footer-heading">Explore</span>
-              <a href="#preview">Inside the App</a>
-              <a href="#why">Why QalbSense</a>
-              <a href="#approach">Our Approach</a>
-              <a href="#privacy">Amānah &amp; Privacy</a>
-            </nav>
-
-            <nav className="landing-footer-col" aria-label="Platform links">
-              <span className="landing-footer-heading">Platform</span>
-              <Link to="/blog">Tazkiyah Blog</Link>
-              <Link to="/privacy">Privacy &amp; AI Policy</Link>
-              {donateUrl ? (
-                <a href={donateUrl} target="_blank" rel="noopener noreferrer">
-                  Support QalbSense
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  className="landing-footer-top-btn"
-                  onClick={() => setDonateNotice((v) => !v)}
-                >
-                  Support QalbSense
-                </button>
-              )}
-              {donateNotice && !donateUrl && (
-                <span style={{ fontSize: 11.5, color: "#167754", lineHeight: 1.45, marginTop: 2 }}>
-                  Support link opening soon — JazākAllāhu khayran.
-                </span>
-              )}
-              <Link to="/waitlist">Join the Waitlist</Link>
-              <Link to="/login">Sign In</Link>
-              <button
-                type="button"
-                className="landing-footer-top-btn"
-                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              >
-                Back to top <span aria-hidden="true">↑</span>
-              </button>
-            </nav>
-
-            <div className="landing-footer-brand">
-              <Link className="landing-brand" to="/" aria-label="QalbSense home">
-                <BrandMark />
-                <span>qalb<span className="landing-brand-accent">sense</span></span>
-              </Link>
-              <p className="landing-footer-motto">
-                Sense your heart. Learn Tazkiyah. Return to Allah.
-              </p>
-              <p className="landing-footer-desc">
-                Islamic emotional &amp; heart wellness rooted in revelation. A product by Fitrah.
-              </p>
-            </div>
-          </div>
-
-          <div className="landing-footer-bottom">
-            <span>© 2026 Fitrah. All rights reserved.</span>
-            <span className="landing-footer-amanah">Built with care as an Amanah · Bi’idhnillāh</span>
-          </div>
-        </div>
-      </footer>
+      <PublicFooter />
     </main>
   );
 }

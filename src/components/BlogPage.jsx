@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { BLOG_CATEGORIES, BLOG_POSTS } from "../data/blogPosts.js";
 import { getPublishedBlogs, recordBlogRead } from "../services/blogService.js";
+import { PublicFooter, PublicHeader } from "./PublicLayout.jsx";
 import "./LandingPage.css";
 import "./BlogPage.css";
 
@@ -49,85 +50,12 @@ function BlogWatermarkLayer({ terms }) {
   );
 }
 
-function BrandMark() {
-  return (
-    <span className="landing-brand-mark" aria-hidden="true">
-      <svg viewBox="0 0 36 36" fill="none">
-        <path d="M18 4.5 21.3 13l8.2-3.1-3.1 8.2 8.5 3.3-8.5 3.3 3.1 8.2-8.2-3.1L18 36l-3.3-8.2-8.2 3.1 3.1-8.2L1 19.4l8.5-3.3-3.1-8.2 8.2 3.1L18 4.5Z" />
-        <circle cx="18" cy="19.4" r="5.1" />
-      </svg>
-    </span>
-  );
-}
-
 function BlogHeader() {
-  return (
-    <header className="landing-header">
-      <Link className="landing-brand" to="/" aria-label="QalbSense home">
-        <BrandMark />
-        <span>qalb<span className="landing-brand-accent">sense</span></span>
-      </Link>
-      <nav className="landing-nav" aria-label="Main navigation">
-        <Link to="/">Home</Link>
-        <Link to="/#approach">Our Approach</Link>
-        <Link to="/blog">Tazkiyah Blog</Link>
-        <Link to="/#privacy">Privacy</Link>
-      </nav>
-      <Link className="landing-nav-cta" to="/waitlist">
-        Join the Waitlist <span aria-hidden="true">→</span>
-      </Link>
-    </header>
-  );
+  return <PublicHeader />;
 }
 
 function BlogFooter() {
-  return (
-    <footer className="landing-footer">
-      <div className="landing-footer-inner">
-        <div className="landing-footer-top">
-          <nav className="landing-footer-col" aria-label="Explore sections">
-            <span className="landing-footer-heading">Explore</span>
-            <Link to="/#preview">Inside the App</Link>
-            <Link to="/#why">Why QalbSense</Link>
-            <Link to="/#approach">Our Approach</Link>
-            <Link to="/#privacy">Amānah &amp; Privacy</Link>
-          </nav>
-
-          <nav className="landing-footer-col" aria-label="Platform links">
-            <span className="landing-footer-heading">Platform</span>
-            <Link to="/blog">Tazkiyah Blog</Link>
-            <Link to="/waitlist">Join the Waitlist</Link>
-            <Link to="/login">Sign In</Link>
-            <button
-              type="button"
-              className="landing-footer-top-btn"
-              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            >
-              Back to top <span aria-hidden="true">↑</span>
-            </button>
-          </nav>
-
-          <div className="landing-footer-brand">
-            <Link className="landing-brand" to="/" aria-label="QalbSense home">
-              <BrandMark />
-              <span>qalb<span className="landing-brand-accent">sense</span></span>
-            </Link>
-            <p className="landing-footer-motto">
-              Sense your heart. Learn Tazkiyah. Return to Allah.
-            </p>
-            <p className="landing-footer-desc">
-              Islamic emotional &amp; heart wellness rooted in revelation. A product by Fitrah.
-            </p>
-          </div>
-        </div>
-
-        <div className="landing-footer-bottom">
-          <span>© 2026 Fitrah. All rights reserved.</span>
-          <span className="landing-footer-amanah">Built with care as an Amanah · Bi’idhnillāh</span>
-        </div>
-      </div>
-    </footer>
-  );
+  return <PublicFooter />;
 }
 
 function BlogPage({ user = null }) {

@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import {
   joinWaitlist,
   submitWaitlistFeedback,
 } from "../services/waitlistService.js";
+import { PublicFooter, PublicHeader } from "./PublicLayout.jsx";
 import "./WaitlistPage.css";
 
 function WaitlistPage() {
@@ -75,31 +75,9 @@ function WaitlistPage() {
   return (
     <main className="qs-waitlist-page">
       <div className="qs-glow-bg" aria-hidden="true" />
+      <PublicHeader theme="dark" />
 
       <div className="qs-wrap">
-        {/* ── TOP NAV ── */}
-        <nav className="qs-nav">
-          <Link className="qs-logo" to="/" aria-label="QalbSense home">
-            <span className="qs-logo-mark" aria-hidden="true">
-              <svg viewBox="0 0 36 36" fill="none">
-                <path
-                  d="M18 4.5 21.3 13l8.2-3.1-3.1 8.2 8.5 3.3-8.5 3.3 3.1 8.2-8.2-3.1L18 36l-3.3-8.2-8.2 3.1 3.1-8.2L1 19.4l8.5-3.3-3.1-8.2 8.2 3.1L18 4.5Z"
-                  fill="#00e599"
-                />
-                <circle cx="18" cy="19.4" r="5.1" fill="#050d09" />
-              </svg>
-            </span>
-            <span>qalb<span className="qs-logo-accent">sense</span></span>
-          </Link>
-
-          <div className="qs-nav-actions">
-            <Link className="qs-nav-back" to="/">← Home</Link>
-            <div className="qs-nav-pill">
-              <span className="qs-pulse-dot" aria-hidden="true" />
-              <span>Founding Cohort Open</span>
-            </div>
-          </div>
-        </nav>
 
         {/* ── HERO ── */}
         <section className="qs-hero" aria-labelledby="qs-hero-title">
@@ -265,19 +243,9 @@ function WaitlistPage() {
             </div>
           </div>
         </section>
-
-        {/* ── FOOTER ── */}
-        <footer className="qs-footer">
-          <div className="qs-footer-copy">
-            © 2026 QalbSense · Your heart is a trust.
-          </div>
-          <div className="qs-footer-links">
-            <Link to="/">Home</Link>
-            <Link to="/#privacy">Privacy</Link>
-            <Link to="/#terms">Terms</Link>
-          </div>
-        </footer>
       </div>
+
+      <PublicFooter />
     </main>
   );
 }

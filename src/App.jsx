@@ -20,6 +20,7 @@ const ComingSoon = lazy(() => import("./components/ComingSoon.jsx"));
 const PrivacyPage = lazy(() => import("./components/PrivacyPage.jsx"));
 const SettingsPage = lazy(() => import("./components/SettingsPage.jsx"));
 const OnboardingFlow = lazy(() => import("./components/OnboardingFlow.jsx"));
+const WhyWeExistPage = lazy(() => import("./components/WhyWeExistPage.jsx"));
 
 function RouteFallback() {
   return (
@@ -263,6 +264,8 @@ function App() {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<LandingPage user={user} />} />
+          <Route path="/why-we-exist" element={<WhyWeExistPage />} />
+          <Route path="/about" element={<Navigate to="/why-we-exist" replace />} />
           <Route path="/waitlist" element={<WaitlistPage />} />
           <Route path="/blog" element={<BlogPage user={user} />} />
           <Route path="/blog/:slug" element={<BlogPage user={user} />} />
