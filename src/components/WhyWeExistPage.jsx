@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { PublicFooter, PublicHeader } from "./PublicLayout.jsx";
 import "./WhyWeExistPage.css";
@@ -35,6 +35,8 @@ const HEART_NEEDS = [
 ];
 
 export default function WhyWeExistPage() {
+  const [activeHalf, setActiveHalf] = useState("core"); // "core" | "companion" (used on mobile toggle)
+
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
@@ -102,9 +104,33 @@ export default function WhyWeExistPage() {
             </p>
           </div>
 
-          <div className="wwe-halves-grid">
+          {/* Mobile-only segmented toggle */}
+          <div className="wwe-halves-toggle" role="tablist" aria-label="Switch between Core Education and Companion App">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeHalf === "core"}
+              className={`wwe-toggle-btn${activeHalf === "core" ? " is-active core" : ""}`}
+              onClick={() => setActiveHalf("core")}
+            >
+              <span className="wwe-toggle-num">01</span>
+              <span>The Core</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeHalf === "companion"}
+              className={`wwe-toggle-btn${activeHalf === "companion" ? " is-active companion" : ""}`}
+              onClick={() => setActiveHalf("companion")}
+            >
+              <span className="wwe-toggle-num">02</span>
+              <span>The Companion</span>
+            </button>
+          </div>
+
+          <div className={`wwe-halves-grid active-${activeHalf}`}>
             {/* Core: Education */}
-            <article className="wwe-half-card core">
+            <article className={`wwe-half-card core${activeHalf === "core" ? " is-mobile-visible" : ""}`}>
               <div>
                 <span className="wwe-half-tag">01 · The Core</span>
                 <h3>Structured Tazkiyah Education</h3>
@@ -133,13 +159,22 @@ export default function WhyWeExistPage() {
                   </li>
                 </ul>
               </div>
-              <Link to="/blog" className="wwe-half-link">
-                Explore Tazkiyah Blog →
-              </Link>
+              <div className="wwe-half-footer">
+                <Link to="/blog" className="wwe-half-link">
+                  Explore Tazkiyah Blog →
+                </Link>
+                <button
+                  type="button"
+                  className="wwe-half-switch-hint"
+                  onClick={() => setActiveHalf("companion")}
+                >
+                  Next: The Companion →
+                </button>
+              </div>
             </article>
 
             {/* Companion: In-the-Moment App */}
-            <article className="wwe-half-card companion">
+            <article className={`wwe-half-card companion${activeHalf === "companion" ? " is-mobile-visible" : ""}`}>
               <div>
                 <span className="wwe-half-tag">02 · The Companion</span>
                 <h3>In-the-Moment Sanctuary App</h3>
@@ -168,9 +203,18 @@ export default function WhyWeExistPage() {
                   </li>
                 </ul>
               </div>
-              <Link to="/waitlist" className="wwe-half-link">
-                Join the Companion Waitlist →
-              </Link>
+              <div className="wwe-half-footer">
+                <Link to="/waitlist" className="wwe-half-link">
+                  Join the Companion Waitlist →
+                </Link>
+                <button
+                  type="button"
+                  className="wwe-half-switch-hint"
+                  onClick={() => setActiveHalf("core")}
+                >
+                  ← Back to The Core
+                </button>
+              </div>
             </article>
           </div>
         </div>
