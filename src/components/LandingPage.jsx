@@ -32,51 +32,55 @@ const PSYCHOLOGY_TERMS = [
 
 const APPROACH_CONTRAST = [
   {
-    mainstream: "Often centres on self-optimization, productivity, and personal achievement.",
-    qalbsense: "Encourages sincere Muḥāsabah (self-accountability), humility, and reflection.",
+    mainstream: "Mood tracking and emotional check-ins",
+    qalbsense: "Noticing feelings as one part of broader Muḥāsabah and self-understanding",
   },
   {
-    mainstream: "Rarely makes room for revelation and one’s relationship with Allah.",
-    qalbsense: "Helps you navigate anxiety, guilt, and spiritual struggles while remaining mindful of Allah’s mercy.",
+    mainstream: "Generic self-help frameworks",
+    qalbsense: "An Islamic framework informed by Qur’an, authentic Sunnah and recognised scholarship",
   },
   {
-    mainstream: "Relies on generic affirmations and broad self-help principles.",
-    qalbsense: "Draws religious guidance from the Qur’an, recognised Tafsir, and authenticated Hadith.",
+    mainstream: "Personal wellbeing as the primary end",
+    qalbsense: "Reflection and learning oriented towards Tazkiyah, worship and good character",
   },
   {
-    mainstream: "May prioritise engagement and monetisation over meaningful, private reflection.",
-    qalbsense: "Designed with privacy and confidentiality at its core, treating your reflections as an Amānah (trust).",
+    mainstream: "Prompts detached from a religious worldview",
+    qalbsense: "Prompts that connect reflection with Islamic concepts and sources",
+  },
+  {
+    mainstream: "AI as a coach or answer engine",
+    qalbsense: "AI as an optional aid for reflection and discovery, with clear sourcing and limits",
   },
 ];
 
 const HEART_CARDS = [
   {
-    struggleTag: "Struggling with Worship",
+    struggleTag: "Finding Consistency in Worship",
     struggleTitle: "“I pray, but I long for deeper connection.”",
     struggleText:
       "Fajr feels difficult, your mind wanders in salah, and you miss the sweetness of closeness to Allah.",
-    cureTag: "Heart Check-In",
-    cureTitle: "Meet Allah where you are.",
+    cureTag: "Check-In",
+    cureTitle: "Begin with Honest Reflection.",
     cureText:
       "Name what weighs on your heart, then explore a relevant Qur’anic Ayah and Tafsir before prayer.",
   },
   {
-    struggleTag: "Spiritual Guilt",
+    struggleTag: "Regret and Self-Reflection",
     struggleTitle: "“I always feel I’m falling short.”",
     struggleText:
       "Regret and self-blame can turn sincere repentance into anxiety, making it difficult to move forward with hope.",
     cureTag: "Gentle Muḥāsabah",
-    cureTitle: "Reflect honestly, without shame.",
+    cureTitle: "Examine Yourself with Honesty and Hope.",
     cureText:
       "Express your thoughts through voice or text and cultivate small, meaningful Sunnah practices.",
   },
   {
-    struggleTag: "Unheard Emotions",
+    struggleTag: "Making Sense of Your Feelings",
     struggleTitle: "“I want my faith and feelings understood together.”",
     struggleText:
       "You want space to express your struggles without separating your emotional wellbeing from your relationship with Allah.",
     cureTag: "Qur’an & Authentic Sunnah",
-    cureTitle: "Emotional reflection rooted in revelation.",
+    cureTitle: "Understanding Your Feelings Through an Islamic Lens.",
     cureText:
       "Explore your emotions and spiritual concerns through guidance grounded in the Qur’an, Tafsir, and authentic Sunnah.",
   },
@@ -134,21 +138,21 @@ function LandingPage() {
           </h1>
           <div className="landing-hero-description">
             <p>
-              You care deeply about your dīn, but some days, salah feels rushed, worship feels
-              difficult, and you find yourself wishing you could do more. You want to reconnect
-              with Allah, but sometimes you don’t know where to begin.
+              Life can leave little room to pause and reflect. You may be carrying something on your
+              mind, trying to understand your feelings, examining your actions, or simply seeking
+              to become more mindful of Allah.
             </p>
             <p>
-              <strong>QalbSense</strong> offers a quiet, private space to pause, put your feelings
-              into words, and reflect on what weighs on your heart. Journal through text or voice,
-              explore your emotions, and find gentle guidance rooted in the Qur’an and authentic Sunnah.
+              <strong>QalbSense</strong> offers a private space for journaling, guided reflection
+              and Islamic learning, grounded in the Qur’an and authentic Sunnah. Make time for
+              Muḥāsabah and learn more about the ongoing work of Tazkiyah.
             </p>
           </div>
           <div className="landing-hero-actions">
             <Link className="landing-button landing-button-primary" to="/waitlist">
               Join the Waitlist <span aria-hidden="true">→</span>
             </Link>
-            <a className="landing-text-link" href="#preview">See Inside the App ↓</a>
+            <a className="landing-text-link" href="#preview">Explore QalbSense ↓</a>
           </div>
           <p className="landing-privacy-note">
             Encrypted private storage · Optional AI reflection · Your choice
@@ -172,12 +176,12 @@ function LandingPage() {
           <div className="landing-checkin-card">
             <div className="landing-checkin-top">
               <span className="landing-mini-mark"><BrandMark /></span>
-              <span>STATE OF YOUR HEART</span>
+              <span>HOW ARE YOU FEELING?</span>
               <span className="landing-checkin-dots" aria-hidden="true">···</span>
             </div>
             <div className="landing-checkin-greeting">
-              <span>Assalamu Alaykum</span>
-              <h2>How is your qalb<br />today?</h2>
+              <span>Assalāmu ‘alaykum</span>
+              <h2>How are you feeling<br />today?</h2>
             </div>
             <div className="landing-mood-row" aria-hidden="true">
               <span><i>🌿</i><small>Uplifted</small></span>
@@ -195,7 +199,7 @@ function LandingPage() {
               <span className="landing-note-arrow">↗</span>
             </div>
             <div className="landing-checkin-footer">
-              <span>✓ Verified Qur’ān · ▶ Listen · Read Tafsir</span>
+              <span>✓ Qur’anic Reference · ▶ Listen · Read Tafsir</span>
               <span className="landing-footer-spark">✦</span>
             </div>
           </div>
@@ -213,16 +217,16 @@ function LandingPage() {
       {/* ── 2. INSIDE THE APP (SNAPSHOT + SUMMARY) ── */}
       <AppPreviewShowcase />
 
-      {/* ── 3. WHY SINCERE HEARTS FEEL EXHAUSTED (INTERACTIVE PROBLEM / SOLUTION TOGGLE) ── */}
+      {/* ── 3. MAKING TIME TO REFLECT IN THE MIDDLE OF LIFE ── */}
       <section className="landing-features landing-need" id="why">
         <div className="landing-section-heading" style={{ marginBottom: 26 }}>
-          <span className="landing-section-kicker">Why Sincere Hearts Feel Exhausted</span>
+          <span className="landing-section-kicker">Making Time to Reflect in the Middle of Life</span>
           <h2>
-            Wanting closeness to Allah—<br />
-            <em>while your heart feels weighed down.</em>
+            Making time to reflect—<br />
+            <em>in the middle of daily life.</em>
           </h2>
           <p style={{ marginBottom: 22 }}>
-            Switch below to see how QalbSense meets each heavy feeling with practical, faith-rooted relief.
+            Between daily responsibilities and the demands of life, we can neglect the time needed to examine our hearts, intentions and actions.
           </p>
 
           {/* Interactive Struggle / Solution Toggle */}
@@ -328,26 +332,26 @@ function LandingPage() {
         <div className="landing-foundation-inner">
           <div className="landing-foundation-copy">
             <span className="landing-section-kicker">Our Approach · Islamic Intellectual Heritage</span>
-            <h2>Rooted in centuries of Islamic wisdom <em>on the human soul.</em></h2>
+            <h2>Beyond Wellness. <em>Rooted in Revelation.</em></h2>
             <p>
-              Long before psychology emerged as a modern academic discipline, Muslim scholars explored the complexities of the human soul, the intellect, emotions, and spiritual well-being. Scholars such as Imam al-Ghazali, Ibn Taymiyyah, Ibn al-Qayyim, and Abu Zayd al-Balkhi offered profound insights into the human condition, examining the relationship between the <em>‘Aql</em> (intellect), <em>Nafs</em> (self or soul), and <em>Qalb</em> (heart).
+              Islamic scholarship has a rich tradition of examining the human soul, the heart, the intellect, emotions and human conduct. Scholars such as Ibn Taymiyyah, Ibn al-Qayyim, Imam al-Ghazālī and Abu Zayd al-Balkhī explored these subjects through the framework of Islamic revelation and scholarship. QalbSense draws upon this intellectual heritage, with the Qur’an and authentic Sunnah as its foundations, to support personal reflection, learning and Tazkiyah.
             </p>
             <p style={{ marginTop: 14 }}>
-              QalbSense draws inspiration from this rich intellectual and spiritual heritage, bringing its enduring insights into a quiet, reflective daily companion grounded in the Qur’an and authentic Sunnah.
+              Many digital wellness tools focus on tracking feelings, managing stress or improving personal wellbeing. QalbSense takes a different starting point. It places self-reflection within an Islamic understanding of the heart and soul, drawing on the Qur’an, authentic Sunnah and the tradition of Tazkiyat an-Nafs. It is designed not only to help you notice how you feel, but to make space to examine your thoughts and actions, learn, and consider how to move forward in a way that is mindful of Allah.
             </p>
           </div>
 
           <div className="landing-compare-shell">
             <div className="landing-compare-row landing-compare-head-row">
               <div className="landing-compare-cell head mainstream">
-                <span className="landing-compare-badge muted">Mainstream Wellness</span>
-                <h3>Well-being without a spiritual foundation</h3>
+                <span className="landing-compare-badge muted">Common Wellness-Tool Emphasis</span>
+                <h3>Focus on tracking feelings &amp; general wellbeing</h3>
               </div>
 
               <div className="landing-compare-cell head qalbsense">
                 <div className="landing-compare-accent" aria-hidden="true" />
-                <span className="landing-compare-badge emerald">The QalbSense Approach</span>
-                <h3>Reflection rooted in faith and the purification of the heart</h3>
+                <span className="landing-compare-badge emerald">QalbSense’s Distinct Emphasis</span>
+                <h3>Reflection and learning rooted in Tazkiyat an-Nafs</h3>
               </div>
             </div>
 
@@ -367,7 +371,7 @@ function LandingPage() {
 
           <div className="landing-lineage-cta-wrap">
             <Link className="landing-lineage-cta" to="/blog">
-              Explore Tazkiyah Journal (Blog) <span aria-hidden="true">→</span>
+              Explore Tazkiyah Journal <span aria-hidden="true">→</span>
             </Link>
           </div>
         </div>
@@ -399,16 +403,16 @@ function LandingPage() {
           </article>
           <article>
             <span>03</span>
-            <h3>Your Journey, Your Keepsakes</h3>
+            <h3>Your Reflections, Yours to Revisit</h3>
             <p>
               Preserve meaningful reflections, track the Sunnah practices you are cultivating, and revisit your saved supplications and personal reflections whenever you wish.
             </p>
           </article>
           <article>
             <span>04</span>
-            <h3>No Behavioural Advertising</h3>
+            <h3>No Ads. No Behavioural Tracking.</h3>
             <p>
-              No behavioural ad tracking, no selling your personal reflections, and no manipulative engagement practices designed to exploit your attention or emotional vulnerability.
+              No ads, no behavioural tracking, no selling your personal reflections, and no manipulative engagement practices designed to exploit your attention.
             </p>
           </article>
         </div>

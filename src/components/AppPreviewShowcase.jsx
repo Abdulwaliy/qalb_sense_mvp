@@ -15,29 +15,29 @@ const APP_CAPABILITIES = [
     id: "home",
     num: "01",
     tag: "Home · Check-In",
-    title: "Sense the state of your heart",
-    desc: "Move step-by-step from 5 overall states to 20 nuanced feelings, pick the intensity, and read the matched Ayah of the moment.",
+    title: "Notice how you’re feeling today",
+    desc: "Move step-by-step from 5 broad categories to 20 nuanced feelings, note how strongly you feel it, and read the matched Ayah of the Moment.",
   },
   {
     id: "journal",
     num: "02",
-    tag: "Muhāsabah Studio",
+    tag: "Muḥāsabah",
     title: "Write or speak with guided prompts",
-    desc: "Use mood-tailored prompts or tap Speak for voice-to-text, save privately on your account, or press Reflect for Qur’anic guidance.",
+    desc: "Use tailored prompts or tap Speak for voice-to-text, save your entry privately, or choose Reflect with QalbSense for optional AI-assisted reflection.",
   },
   {
     id: "reflect",
     num: "03",
-    tag: "Reflections",
-    title: "Structured Qur’an & Authentic Sunnah Guidance",
-    desc: "Explore an overview of your reflections, gain meaningful insights grounded in the Qur’an and authentic Sunnah, track the Sunnah practices you are working to cultivate, and save meaningful reflections as keepsakes.",
+    tag: "Reflect with QalbSense",
+    title: "Reflection informed by the Qur’an and Sunnah",
+    desc: "Review AI-assisted reflections clearly separated from cited Qur’anic and Hadith references, revisit Sunnah practices, and keep reflections you want to return to.",
   },
   {
     id: "history",
     num: "04",
-    tag: "History · Digest · Q&A",
-    title: "Track your journey & Ask QalbSense",
-    desc: "Browse your Moods & Journals archive, open your 7-Day Heart & Learning Mirror, and ask questions anchored in verified Hadith.",
+    tag: "My Reflections · Weekly Reflection · Ask",
+    title: "Revisit your week & Ask QalbSense",
+    desc: "Browse your past entries, open your Weekly Reflection for the past seven days, and explore sourced Islamic information through Ask QalbSense.",
   },
 ];
 
@@ -118,7 +118,7 @@ export default function AppPreviewShowcase() {
                     {/* State of your heart (3-step flow from Dashboard.jsx) */}
                     <div style={{ padding: 12, borderRadius: 18, background: "#ffffff", border: "1px solid #e2e9df", boxShadow: "0 2px 10px rgba(29,49,41,0.03)" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: "#1d3129" }}>♥ State of your heart</span>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: "#1d3129" }}>♥ How Are You Feeling?</span>
                         <div style={{ display: "flex", gap: 4 }}>
                           <span style={{ width: 6, height: 6, borderRadius: 999, background: "#167754" }} />
                           <span style={{ width: 6, height: 6, borderRadius: 999, background: "#167754" }} />
@@ -128,7 +128,7 @@ export default function AppPreviewShowcase() {
 
                       <div style={{ fontSize: 10, fontWeight: 600, color: "#3d5446", marginBottom: 6 }}>
                         <span style={{ color: "#167754", fontWeight: 800, background: "#eef6f0", padding: "1px 6px", borderRadius: 999, marginRight: 5 }}>01</span>
-                        Sense your overall state
+                        Choose How You’re Feeling
                       </div>
                       <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 8 }}>
                         <span style={{ padding: "4px 7px", borderRadius: 9, background: "#fafcf9", border: "1px solid #dce5da", fontSize: 10, color: "#3d5446" }}>🌿 Uplifted</span>
@@ -223,7 +223,7 @@ export default function AppPreviewShowcase() {
 
                       <div style={{ display: "flex", gap: 8 }}>
                         <span style={{ flex: 1, textAlign: "center", padding: "8px 6px", borderRadius: 12, border: "1.5px solid #dce5dc", background: "#ffffff", color: "#4d6356", fontSize: 11, fontWeight: 600 }}>
-                          Save only
+                          Save Entry
                         </span>
                         <span style={{ flex: 2, textAlign: "center", padding: "8px 6px", borderRadius: 12, background: "linear-gradient(135deg, #167754 0%, #125c41 100%)", color: "#ffffff", fontSize: 11.5, fontWeight: 700 }}>
                           ✦ Reflect
@@ -299,10 +299,10 @@ export default function AppPreviewShowcase() {
                             <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 5px", borderRadius: 999, background: "#e8f3ea", color: "#167754", marginRight: 5 }}>04</span>
                             Authentic Sunnah Action
                           </span>
-                          <span style={{ fontSize: 8.5, fontWeight: 600, color: "#6c8073", textTransform: "uppercase" }}>Verified Sunnah</span>
+                          <span style={{ fontSize: 8.5, fontWeight: 600, color: "#6c8073", textTransform: "uppercase" }}>Hadith Reference</span>
                         </div>
                         <div style={{ padding: "4px 7px", borderRadius: 7, background: "#f4f8f2", border: "1px solid #d5e4d4", fontSize: 9.5, fontWeight: 700, color: "#0d5f3f" }}>
-                          ✓ Verified via SunnahSource · Sahih Muslim
+                          Hadith Reference · Sahih Muslim
                         </div>
                       </div>
 
@@ -366,7 +366,7 @@ export default function AppPreviewShowcase() {
                         Your 7-Day Heart &amp; Learning Mirror
                       </div>
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, fontWeight: 700, color: "#1d3129", marginBottom: 4 }}>
-                        <span>Weekly Istiqāmah Rhythm</span>
+                        <span>Your Activity This Week</span>
                         <span style={{ color: "#167754" }}>6 gentle touchpoints</span>
                       </div>
                       <div style={{ height: 5, borderRadius: 99, background: "#e9efe7", overflow: "hidden" }}>

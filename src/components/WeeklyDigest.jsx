@@ -94,7 +94,7 @@ export default function WeeklyDigest({ user }) {
       const fresh = await generateWeeklyDigest(user.uid);
       setDigest(fresh);
     } catch (err) {
-      setError(err.message || "Could not prepare your weekly mirror right now.");
+      setError(err.message || "Could not prepare your weekly reflection right now.");
     } finally {
       setGenerating(false);
     }
@@ -108,6 +108,7 @@ export default function WeeklyDigest({ user }) {
   const activeMoments =
     (digest?.stats?.moodCheckIns || 0) +
     (digest?.stats?.reflectionsCount || 0) +
+    (digest?.stats?.standaloneJournalsCount || 0) +
     (digest?.stats?.sunnahQAsCount || 0) +
     (digest?.stats?.blogsReadThisWeek || 0);
   const rhythmPct = Math.min(100, Math.round((activeMoments / 7) * 100));
@@ -381,10 +382,10 @@ export default function WeeklyDigest({ user }) {
         </div>
         <div className="qalb-digest-wrap">
           <header className="qalb-digest-head">
-            <span className="qalb-digest-kicker">Weekly Sanctuary Review</span>
-            <h1>Your 7-Day Heart &amp; Learning Mirror</h1>
+            <span className="qalb-digest-kicker">Weekly Reflection</span>
+            <h1>Your Week in Review</h1>
             <p>
-              A quiet pause to notice how your Qalb shifted this week, revisit what you practiced, and continue your Tazkiyah reading.
+              A look back at your feelings, journal entries and reflections from the past seven days.
             </p>
           </header>
 
@@ -396,8 +397,8 @@ export default function WeeklyDigest({ user }) {
                 </div>
                 <div style={{ fontSize: 13, color: "#4d6155", marginTop: 2 }}>
                   {digest
-                    ? "A quiet look back at your past 7 days of Muḥāsabah and learning."
-                    : "Ready whenever you want to pause and review your week."}
+                    ? "A quiet look back at your past seven days of reflection and reading."
+                    : "Ready whenever you want to pause and review the past seven days."}
                 </div>
               </div>
               <button
@@ -406,7 +407,7 @@ export default function WeeklyDigest({ user }) {
                 onClick={handleGenerate}
                 disabled={generating || loading}
               >
-                {generating ? "Preparing review…" : digest?.summary ? "Update Mirror" : "Open Weekly Mirror"}
+                {generating ? "Preparing review…" : digest?.summary ? "Refresh Weekly Reflection" : "Generate Weekly Reflection"}
               </button>
             </div>
 
@@ -424,8 +425,8 @@ export default function WeeklyDigest({ user }) {
                 }}
               >
                 {digest.summary
-                  ? "New check-ins found since this summary was generated — click Update Mirror to refresh it."
-                  : "Your heart check-ins are loaded below — click Open Weekly Mirror to generate this week’s reflection."}
+                  ? "New entries found since this summary was generated — click Refresh Weekly Reflection to update it."
+                  : "Your recent entries are loaded below — click Generate Weekly Reflection to prepare this week’s review."}
               </div>
             )}
 
@@ -434,13 +435,13 @@ export default function WeeklyDigest({ user }) {
             )}
 
             {loading ? (
-              <p style={{ margin: 0, fontSize: 13, color: "#586b61" }}>Opening your weekly mirror…</p>
+              <p style={{ margin: 0, fontSize: 13, color: "#586b61" }}>Loading your weekly reflection…</p>
             ) : digest ? (
               <>
                 <div className="qalb-rhythm-bar">
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 700, color: "#1d3129" }}>
-                    <span>Weekly Istiqāmah Rhythm</span>
-                    <span style={{ color: "#167754" }}>{activeMoments} gentle touchpoints</span>
+                    <span>Your Activity This Week</span>
+                    <span style={{ color: "#167754" }}>{activeMoments} entries recorded</span>
                   </div>
                   <div className="qalb-rhythm-track">
                     <div className="qalb-rhythm-fill" style={{ width: `${Math.max(12, rhythmPct)}%` }} />
@@ -453,8 +454,8 @@ export default function WeeklyDigest({ user }) {
                     <span>Mood Check-ins</span>
                   </div>
                   <div className="qalb-digest-stat">
-                    <strong>{digest.stats?.reflectionsCount || 0}</strong>
-                    <span>Reflections</span>
+                    <strong>{(digest.stats?.reflectionsCount || 0) + (digest.stats?.standaloneJournalsCount || 0)}</strong>
+                    <span>Journal &amp; Reflections</span>
                   </div>
                   <div className="qalb-digest-stat">
                     <strong>
@@ -462,7 +463,7 @@ export default function WeeklyDigest({ user }) {
                         ? `${digest.stats?.sunnahsPracticed || 0}/${digest.stats.sunnahStepsOffered}`
                         : "—"}
                     </strong>
-                    <span>Sunnah Steps</span>
+                    <span>Sunnah Practices</span>
                   </div>
                   <div className="qalb-digest-stat">
                     <strong>{digest.stats?.sunnahQAsCount || 0}</strong>
@@ -484,7 +485,7 @@ export default function WeeklyDigest({ user }) {
 
                 <div className="qalb-digest-cols">
                   <div className="qalb-digest-subcard">
-                    <h3>What Your Heart Carried</h3>
+                    <h3>Feelings You Recorded</h3>
                     {digest.vaultLocked ? (
                       <p style={{ margin: 0, fontSize: 12, color: "#7a5b14" }}>
                         Unlock your Sanctuary above to view your moods.
@@ -538,7 +539,7 @@ export default function WeeklyDigest({ user }) {
                   </div>
 
                   <div className="qalb-digest-subcard">
-                    <h3>Tazkiyah Essays Read</h3>
+                    <h3>Reflections and Lessons</h3>
                     {digest.readThisWeek?.length > 0 ? (
                       <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12.5, color: "#294134", lineHeight: 1.55 }}>
                         {digest.readThisWeek.map((b) => (
@@ -591,7 +592,7 @@ export default function WeeklyDigest({ user }) {
                   <a className="qalb-digest-rec" href={blogHref(digest.recommendedBlog.slug)}>
                     <div>
                       <div style={{ fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "#167754" }}>
-                        Suggested Reading · {digest.recommendedBlog.category}
+                        Recommended Reading · {digest.recommendedBlog.category}
                       </div>
                       <div style={{ fontFamily: "'DM Sans', sans-serif", fontSize: 16, fontWeight: 700, letterSpacing: "-0.02em", color: "#071b12", marginTop: 4 }}>
                         {digest.recommendedBlog.title}
@@ -622,7 +623,7 @@ export default function WeeklyDigest({ user }) {
               </>
             ) : (
               <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.65, color: "#4e6457" }}>
-                Tap <strong>Open Weekly Mirror</strong> above for a calm summary of your week’s heart states, Sunnah steps practiced, and a suggested essay from the Tazkiyah Blog.
+                Tap <strong>Generate Weekly Reflection</strong> above for a look back at your feelings, journal entries, Sunnah practices and recommended reading from the past seven days.
               </p>
             )}
           </section>

@@ -108,7 +108,7 @@ export default function ReflectionModal({
                   color: "#071b12",
                 }}
               >
-                {isJournalOnly ? "✎ From Your Journal" : "✦ Your Reflection"}
+                {isJournalOnly ? "✎ From Your Journal" : "✦ A Reflection to Consider"}
               </span>
               {mood && (
                 <span

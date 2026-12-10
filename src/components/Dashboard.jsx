@@ -627,7 +627,7 @@ export default function Dashboard({ user }) {
                 </span>
               ) : null}
             </h1>
-            <p className="qalb-subtitle">How is your qalb today?</p>
+            <p className="qalb-subtitle">How are you feeling today?</p>
             <div className="qalb-date-badge">
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
                 <circle cx="6" cy="6" r="5" stroke="#167754" strokeWidth="1" />
@@ -640,7 +640,7 @@ export default function Dashboard({ user }) {
           {/* ── MOOD (OPTION A: STEP-BY-STEP POP-OUT FLOW) ── */}
           <div className="qalb-section-1" style={{ margin: "18px 20px 0", border: "1px solid #e2e9df", borderRadius: 20, background: "#ffffff", boxShadow: "0 4px 20px rgba(29, 49, 41, 0.04)", overflow: "hidden" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingRight: 20 }}>
-              <SectionHeader icon={<IconHeart />} title="State of your heart" />
+              <SectionHeader icon={<IconHeart />} title="How Are You Feeling?" />
               <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
                 {[1, 2, 3].map(stepNum => {
                   const done =
@@ -674,7 +674,7 @@ export default function Dashboard({ user }) {
                   01
                 </span>
                 <span style={{ fontSize: 11.5, fontWeight: 600, color: "#3d5446" }}>
-                  Sense your overall state
+                  Choose How You’re Feeling
                 </span>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
@@ -723,7 +723,7 @@ export default function Dashboard({ user }) {
                     02
                   </span>
                   <span style={{ fontSize: 11.5, fontWeight: 600, color: "#1d3129" }}>
-                    Name what fits closest right now
+                    Which Feeling Describes It Best?
                   </span>
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
@@ -781,7 +781,7 @@ export default function Dashboard({ user }) {
                       03
                     </span>
                     <span style={{ fontSize: 11, fontWeight: 700, color: "#1d3129", letterSpacing: "0.02em" }}>
-                      How heavy is {selectedMood}?
+                      How Strongly Are You Feeling This?
                     </span>
                   </div>
                   <span style={{ fontSize: 10.5, fontWeight: 600, color: "#167754" }}>
@@ -819,7 +819,7 @@ export default function Dashboard({ user }) {
 
           {/* ── AYAH OF THE MOMENT ── */}
           <div className="qalb-section-2" style={{ margin: "18px 20px 0", border: "1px solid #e2e9df", borderRadius: 20, background: "#ffffff", boxShadow: "0 4px 20px rgba(29, 49, 41, 0.04)", overflow: "hidden" }}>
-            <SectionHeader icon={<IconAyah />} title="Ayah of the moment" />
+            <SectionHeader icon={<IconAyah />} title="Ayah of the Moment" />
             <div className="qalb-ayah-card" style={{ margin: "14px 20px 20px" }}>
               {ayahOfTheDay.theme && (
                 <div style={{
@@ -870,7 +870,7 @@ export default function Dashboard({ user }) {
                   className="qalb-btn-reflect"
                   style={{ flex: 2, minWidth: 180 }}
                 >
-                  ✎ Open Journal Studio →
+                  ✎ Open Your Journal →
                 </button>
                 <Link
                   to="/history"
@@ -890,7 +890,7 @@ export default function Dashboard({ user }) {
                     textDecoration: "none",
                   }}
                 >
-                  View History
+                  Past Reflections
                 </Link>
               </div>
             </div>
@@ -916,7 +916,7 @@ export default function Dashboard({ user }) {
                   cursor: "pointer",
                 }}
               >
-                ✦ Open your reflection
+                ✦ Open reflection
               </button>
             </div>
           )}
@@ -925,7 +925,7 @@ export default function Dashboard({ user }) {
             <div
               role="dialog"
               aria-modal="true"
-              aria-label="Your reflection"
+              aria-label="A reflection to consider"
               onClick={() => setReflectionModalOpen(false)}
               style={{
                 position: "fixed",
@@ -958,7 +958,7 @@ export default function Dashboard({ user }) {
               >
                 <div style={{ height: 3, background: "linear-gradient(90deg, #167754, #a48a49, #167754)" }} />
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingRight: 16, borderBottom: "1px solid #edf1ea", background: "#fcfdfa" }}>
-                  <SectionHeader icon={<IconStar />} title="Your reflection" badge={selectedMood || undefined} />
+                  <SectionHeader icon={<IconStar />} title="A Reflection to Consider" badge={selectedMood || undefined} />
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <button
                       type="button"

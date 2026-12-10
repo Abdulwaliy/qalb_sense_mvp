@@ -638,8 +638,8 @@ export default function JournalStudio({ user }) {
           <SectionCard>
             <SectionHeader
               icon={<IconBook />}
-              title="Muhāsabah Journal"
-              subtitle={selectedMood ? `Guided reflection for feeling ${selectedMood.toLowerCase()}` : "Speak freely — only Allah & you"}
+              title="Muḥāsabah"
+              subtitle={selectedMood ? `A private space to reflect while feeling ${selectedMood.toLowerCase()}` : "A private space to examine your thoughts, feelings and actions."}
               action={
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   {speechSupported && (
@@ -706,8 +706,8 @@ export default function JournalStudio({ user }) {
               className="qalb-textarea"
               placeholder={
                 selectedMood
-                  ? `What is on your heart while feeling ${selectedMood.toLowerCase()}? (Auto-saved locally as you type…)`
-                  : "Pour your heart out here… what is weighing on you, or what are you grateful for?"
+                  ? `Write freely while feeling ${selectedMood.toLowerCase()}. This is your space to reflect…`
+                  : "Write freely. This is your space to reflect…"
               }
               value={journal}
               onChange={(e) => setJournal(e.target.value)}
@@ -775,13 +775,13 @@ export default function JournalStudio({ user }) {
                 disabled={savingJournal || !journal.trim() || !isOnline}
                 style={{ flex: 1 }}
               >
-                {savingJournal ? "Saving…" : "Save only"}
+                {savingJournal ? "Saving…" : "Save Entry"}
               </button>
               <button
                 className="qalb-btn-primary"
                 onClick={() => handleReflection(false)}
                 disabled={loading || !journal.trim() || !isOnline}
-                title="Reflect (Ctrl/⌘ + Enter)"
+                title="Reflect with QalbSense (Ctrl/⌘ + Enter)"
                 style={{ flex: 2 }}
               >
                 {loading ? (
@@ -792,7 +792,7 @@ export default function JournalStudio({ user }) {
                 ) : (
                   <>
                     <IconSparkle />
-                    <span>Reflect</span>
+                    <span>Reflect with QalbSense</span>
                   </>
                 )}
               </button>
@@ -805,9 +805,8 @@ export default function JournalStudio({ user }) {
                 color: "#6b7e73",
               }}
             >
-              <strong>Save only</strong> stays private with no AI.{" "}
-              <strong>Reflect</strong> uses AI for Qur’ān &amp; Sunnah guidance — avoid sharing full
-              names or sensitive personal details.{" "}
+              Write freely and take a moment to reflect. You can save your entry privately (no AI)
+              or request an optional AI-assisted reflection informed by the Qur’an and Sunnah.{" "}
               <Link to="/privacy" style={{ color: "#167754", fontWeight: 600, textDecoration: "none" }}>
                 Privacy policy
               </Link>
@@ -828,7 +827,7 @@ export default function JournalStudio({ user }) {
                   boxShadow: "0 6px 20px rgba(22, 119, 84, 0.25)",
                 }}
               >
-                <span>✦ Open your reflection</span>
+                <span>✦ Open reflection</span>
                 <span style={{ fontSize: 12, opacity: 0.9 }}>View ↗</span>
               </button>
             </div>
@@ -860,7 +859,7 @@ export default function JournalStudio({ user }) {
                     </div>
                     <div>
                       <h3 style={{ margin: 0, fontFamily: "'DM Sans', sans-serif", fontSize: 17, fontWeight: 700, letterSpacing: "-0.025em", color: "#071b12" }}>
-                        Your Reflection
+                        A Reflection to Consider
                       </h3>
                       <p style={{ margin: 0, fontSize: 11, color: "#586b61" }}>
                         Qur’ān & Sunnah guidance for your heart
@@ -1056,7 +1055,7 @@ export default function JournalStudio({ user }) {
                     fontSize: 18, fontWeight: 700, letterSpacing: "-0.025em", color: "#071b12",
                   }}
                 >
-                  How heavy is {pendingMoodForIntensity}?
+                  How Strongly Are You Feeling This?
                 </h3>
                 <p style={{ margin: "0 0 14px", fontSize: 12.5, color: "#586b61" }}>
                   Choose the intensity that matches how it feels right now.
@@ -1177,7 +1176,7 @@ export default function JournalStudio({ user }) {
                   then encrypted before saving.
                 </p>
                 <p style={{ margin: "0 0 16px", fontSize: 12.5, lineHeight: 1.55, color: "#5e7569" }}>
-                  Prefer never to send text to AI? Use <strong>Save only</strong> anytime.{" "}
+                  Prefer never to send text to AI? Use <strong>Save Entry</strong> anytime.{" "}
                   <Link
                     to="/privacy"
                     onClick={() => setAiConsentOpen(false)}

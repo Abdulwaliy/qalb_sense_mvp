@@ -17,11 +17,12 @@ function WaitlistPage() {
   const [followupStatus, setFollowupStatus] = useState("idle");
 
   const interestOptions = [
-    "Healing emotional exhaustion",
-    "Spiritual grounding & Sakīnah",
-    "Faith-based AI reflection",
-    "Deeper Quranic ayah resonance",
-    "Mindful Islamic journaling",
+    "Understanding and managing my emotions",
+    "Developing consistency in worship",
+    "Learning about Tazkiyat an-Nafs",
+    "Strengthening my relationship with Allah",
+    "Practising Muḥāsabah",
+    "Developing good character and habits",
   ];
 
   async function handleSubmit(event) {
@@ -83,19 +84,18 @@ function WaitlistPage() {
         <section className="qs-hero" aria-labelledby="qs-hero-title">
           <div className="qs-hero-eyebrow">
             <span>✦</span>
-            <span>The modern world fractured your peace. We are building the sanctuary to reclaim it.</span>
+            <span>A New Approach to Islamic Reflection</span>
           </div>
 
           <h1 id="qs-hero-title" className="qs-hero-title">
-            An unsettled heart finds rest.<br />
-            <span className="hl">Something profound is coming.</span>
+            A New Space for the Inner Life.<br />
+            <span className="hl">Grounded in Qur’an &amp; Sunnah.</span>
           </h1>
 
           <p className="qs-subtitle">
-            <strong>QalbSense</strong> is a breakthrough spiritual intelligence sanctuary designed to heal the scattered soul.
-            We are weaving classical Islamic psychology (<em>Tazkiyat an-Nafs</em>), deep emotional awareness, and empathetic AI reflection
-            to transform daily emotional chaos into unshakable <strong>Sakīnah</strong>.
-            Not another habit tracker. A step closer to a sound heart (<em>Qalbin Salīm</em>) — by the will of Allah.
+            <strong>QalbSense</strong> brings together personal journaling, guided reflection and Islamic learning in one private experience.
+            Grounded in the Qur’an and authentic Sunnah, and informed by the Islamic tradition of <em>Tazkiyat an-Nafs</em>, it offers a different way to engage with your thoughts, feelings and actions.
+            Not simply another mood tracker or self-help tool, but a space designed around <strong>Muḥāsabah</strong>, learning and the ongoing work of returning to Allah.
           </p>
 
           {/* ── FORM OR SUCCESS CARD ── */}
@@ -114,8 +114,8 @@ function WaitlistPage() {
               </p>
 
               <div className="qs-signup-benefit">
-                <strong>What you unlock:</strong>
-                Priority Wave 1 beta access, a direct line to the founding creators, and grandfathered lifetime founding privileges.
+                <strong>What comes next:</strong>
+                Join the founding cohort and be among the first to experience QalbSense as private access waves open.
               </div>
 
               {feedbackToken && (
@@ -135,7 +135,7 @@ function WaitlistPage() {
                   </p>
                 ) : (
                   <form className="qs-followup-box" onSubmit={handleFollowupSubmit}>
-                    <p className="qs-followup-title">What part of your inner life needs the most healing?</p>
+                    <p className="qs-followup-title">What would you most like to reflect on or learn more about?</p>
                     <div className="qs-interest-grid">
                       {interestOptions.map((item) => (
                         <button
@@ -196,7 +196,7 @@ function WaitlistPage() {
                       <div className="qs-spinner" aria-label="Loading..." />
                     ) : (
                       <>
-                        <span>Get Early Access</span>
+                        <span>Join the Founding Cohort</span>
                         <span aria-hidden="true">→</span>
                       </>
                     )}
@@ -210,7 +210,7 @@ function WaitlistPage() {
                 )}
 
                 <p className="qs-form-micro">
-                  Strictly private. Zero noise. Founding cohort receives exclusive beta access + lifetime founder privileges.
+                  A companion for reflection, learning and the ongoing work of purifying the soul. Join the founding cohort and be among the first to experience QalbSense.
                 </p>
               </form>
             </div>
@@ -219,26 +219,26 @@ function WaitlistPage() {
           {/* ── CURIOSITY TEASERS (Something Big is Coming) ── */}
           <div className="qs-teasers">
             <div className="qs-teaser-card">
-              <span className="qs-teaser-tag">01 / The Blindspot</span>
-              <h2 className="qs-teaser-title">Traditional apps track numbers. None understand your soul.</h2>
+              <span className="qs-teaser-tag">01 / A Different Starting Point</span>
+              <h2 className="qs-teaser-title">The inner life deserves more than a mood tracker.</h2>
               <p className="qs-teaser-body">
-                We live in chronic sensory overload. Streak counters and generic timers treat symptoms, not the underlying spiritual fatigue in your heart.
+                We use technology to organise almost every part of modern life, yet examining our hearts, intentions and actions rarely has a dedicated, private space.
               </p>
             </div>
 
             <div className="qs-teaser-card">
-              <span className="qs-teaser-tag">02 / The Breakthrough</span>
-              <h2 className="qs-teaser-title">Sacred wisdom meets empathetic intelligence.</h2>
+              <span className="qs-teaser-tag">02 / Reflection &amp; Learning</span>
+              <h2 className="qs-teaser-title">Grounded in Qur’an, Sunnah and Tazkiyat an-Nafs.</h2>
               <p className="qs-teaser-body">
-                An intelligent companion that listens to your unspoken burdens, grounding you with tailored Quranic resonance and classical Tazkiyah frameworks.
+                Personal journaling, structured Islamic learning and optional AI-assisted reflection — with clear sourcing, clear limits and zero ads.
               </p>
             </div>
 
             <div className="qs-teaser-card">
-              <span className="qs-teaser-tag">03 / The Private Release</span>
-              <h2 className="qs-teaser-title">Strictly staggered founding cohort.</h2>
+              <span className="qs-teaser-tag">03 / Founding Cohort</span>
+              <h2 className="qs-teaser-title">Opening thoughtfully in early waves.</h2>
               <p className="qs-teaser-body">
-                Access opens in small, curated private waves to protect the depth of the experience. Early members test and shape the future of QalbSense.
+                Access opens in small, curated waves so we can listen carefully and refine QalbSense alongside our earliest members.
               </p>
             </div>
           </div>

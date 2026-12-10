@@ -194,20 +194,74 @@ export async function retrieveSemanticBlogRecommendation({
     console.warn("⚠️ Semantic RAG embedding fallback to keyword:", err.message);
   }
 
-  // Fallback keyword/mood scoring
+  // Fallback keyword/mood/topic scoring (used only if Gemini embeddings are unavailable)
+  const STOP_WORDS = new Set([
+    "the", "and", "for", "that", "this", "with", "from", "have", "your", "about",
+    "into", "what", "when", "where", "which", "while", "been", "being", "their",
+    "there", "they", "them", "then", "than", "also", "just", "more", "some", "very",
+    "feel", "feeling", "felt", "week", "days", "recent", "user", "heart", "states",
+    "journal", "themes", "mixed", "seeking", "spiritual", "peace", "consistency",
+  ]);
+  const TOPIC_CLUSTERS = [
+    {
+      queryRx: /\b(anxi|worry|overthink|panic|fear|uncertain|restless|stress|qalaq)\b/i,
+      chunkRx: /\b(sakinah|sakīnah|tawakkul|qalb|peace|calm|tranquil|trust|anchor|worry|fear)\b/i,
+      weight: 3,
+    },
+    {
+      queryRx: /\b(guilt|shame|sin|mistake|repent|tawbah|forgive|prayer|salah|nafs|purif)\b/i,
+      chunkRx: /\b(tazkiyah|muhasabah|muḥāsabah|nafs|takhliyah|tahliyah|taḥliyah|tawbah|purif|repent)\b/i,
+      weight: 3,
+    },
+    {
+      queryRx: /\b(sad|grief|heavy|numb|low|constric|tight|empty|tears|loss|fluctuat)\b/i,
+      chunkRx: /\b(qabd|qabḍ|bast|basṭ|qalb|turn|fluctuat|heaviness|patience|sabr|hope|mercy)\b/i,
+      weight: 3,
+    },
+    {
+      queryRx: /\b(burnout|exhaust|tired|consisten|habit|steady|disciplin|worship|focus|distract)\b/i,
+      chunkRx: /\b(istiqamah|istiqāmah|steady|consisten|worship|remembrance|dhikr|daily|rhythm)\b/i,
+      weight: 3,
+    },
+    {
+      queryRx: /\b(anger|angry|envy|jealous|hasad|pride|arrogance|family|spouse|relationship|character)\b/i,
+      chunkRx: /\b(character|akhlaq|akhlāq|envy|arrogance|humility|gentleness|heart|disease)\b/i,
+      weight: 3,
+    },
+  ];
+
   const lowerQuery = queryText.toLowerCase();
+  const queryTokens = Array.from(
+    new Set(
+      lowerQuery
+        .replace(/[^a-z0-9\s'-]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 4 && !STOP_WORDS.has(w))
+    )
+  );
+  const topMoodLower = topMoods.map((m) => String(m.mood).toLowerCase());
+
   const scoredFallback = chunks
     .map((chunk) => {
       let score = 0;
       const lowerChunk = chunk.text.toLowerCase();
-      for (const m of topMoods) {
-        if (lowerChunk.includes(String(m.mood).toLowerCase())) score += 2;
+      const lowerMeta = `${chunk.title} ${chunk.category} ${chunk.sectionHeading}`.toLowerCase();
+
+      if (chunk.linkedMoods.some((lm) => topMoodLower.includes(String(lm).toLowerCase()))) {
+        score += 4;
       }
-      if (lowerQuery.includes("anxious") || lowerQuery.includes("worry") || lowerQuery.includes("qalaq")) {
-        if (lowerChunk.includes("sakīnah") || lowerChunk.includes("qalb") || lowerChunk.includes("tawakkul")) score += 2;
+      for (const m of topMoodLower) {
+        if (lowerMeta.includes(m)) score += 3;
+        else if (lowerChunk.includes(m)) score += 2;
       }
-      if (lowerQuery.includes("guilt") || lowerQuery.includes("prayer") || lowerQuery.includes("mistake")) {
-        if (lowerChunk.includes("tazkiyah") || lowerChunk.includes("muḥāsabah")) score += 2;
+      for (const token of queryTokens) {
+        if (lowerMeta.includes(token)) score += 1.5;
+        else if (lowerChunk.includes(token)) score += 0.6;
+      }
+      for (const cluster of TOPIC_CLUSTERS) {
+        if (cluster.queryRx.test(lowerQuery) && cluster.chunkRx.test(lowerChunk)) {
+          score += cluster.weight;
+        }
       }
       return { chunk, score };
     })

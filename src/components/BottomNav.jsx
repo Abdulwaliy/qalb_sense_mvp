@@ -62,10 +62,10 @@ const NavQA = ({ a }) => (
 
 const NAV_ITEMS = [
   { to: "/", label: "Home", Icon: NavHome },
-  { to: "/journal", label: "Journal", Icon: NavJournal },
-  { to: "/history", label: "History", Icon: NavHistory },
-  { to: "/reflection-history", label: "Reflect", Icon: NavReflect },
-  { to: "/weekly-digest", label: "Digest", Icon: NavDigest },
+  { to: "/journal", label: "Muḥāsabah", Icon: NavJournal },
+  { to: "/history", label: "History", fullLabel: "My Reflections", Icon: NavHistory },
+  { to: "/reflection-history", label: "Reflections", fullLabel: "My Reflections", Icon: NavReflect },
+  { to: "/weekly-digest", label: "Weekly", fullLabel: "Weekly Reflection", Icon: NavDigest },
   { to: "/sunnah-qa", label: "Ask", fullLabel: "Ask QalbSense", Icon: NavQA },
 ];
 

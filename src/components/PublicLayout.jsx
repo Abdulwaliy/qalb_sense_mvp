@@ -16,7 +16,7 @@ export function PublicBrandMark() {
 const NAV_LINKS = [
   { to: "/", label: "Home" },
   { to: "/why-we-exist", label: "Why We Exist" },
-  { to: "/blog", label: "Tazkiyah Blog" },
+  { to: "/blog", label: "Tazkiyah Journal" },
   { to: "/privacy", label: "Privacy" },
 ];
 
@@ -213,7 +213,7 @@ export function PublicFooter({ overlap = false }) {
                 <Link to="/why-we-exist">Why We Exist</Link>
               </li>
               <li>
-                <Link to="/blog">Tazkiyah Blog</Link>
+                <Link to="/blog">Tazkiyah Journal</Link>
               </li>
               <li>
                 <Link to="/privacy">Privacy &amp; Amanah</Link>

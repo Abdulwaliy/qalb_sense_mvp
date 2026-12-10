@@ -1,6 +1,7 @@
 import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { auth, db } from "./firebase.js";
 import { getUserMoods } from "./moodService.js";
+import { getUserJournals } from "./journalService.js";
 import { getUserReflections } from "./reflectionService.js";
 import { getPublishedBlogs, getUserBlogReads } from "./blogService.js";
 import { getUserAskHistory } from "./askHistoryService.js";
@@ -39,7 +40,7 @@ async function postWeeklyDigest(baseUrl, payload, timeoutMs = 45000) {
     return await res.json();
   } catch (err) {
     if (err?.name === "AbortError") {
-      throw new Error("Weekly mirror took too long to respond. Please try again.");
+      throw new Error("Weekly reflection took too long to respond. Please try again.");
     }
     throw err;
   } finally {
@@ -81,7 +82,7 @@ async function fetchWeeklyDigestWithFallback(context) {
     return await callWithRetry(REMOTE_API_URL);
   } catch (err) {
     if (err?.message === "Failed to fetch" || err?.name === "TypeError") {
-      throw new Error("Could not reach the weekly mirror server. Please check your internet connection and try again.");
+      throw new Error("Could not reach the weekly reflection server. Please check your internet connection and try again.");
     }
     throw err;
   }
@@ -198,8 +199,9 @@ export function getCurrentWeekKey() {
 export async function retrieveWeeklyContext(userId) {
   const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
-  const [allMoods, allReflections, blogReads, allBlogs] = await Promise.all([
+  const [allMoods, allJournals, allReflections, blogReads, allBlogs] = await Promise.all([
     getUserMoods(userId).catch(() => []),
+    getUserJournals(userId).catch(() => []),
     getUserReflections(userId).catch(() => []),
     getUserBlogReads(userId).catch(() => []),
     getPublishedBlogs().catch(() => []),
@@ -207,11 +209,27 @@ export async function retrieveWeeklyContext(userId) {
 
   const vaultLocked =
     allMoods.some((m) => isLockedPlaceholder(m.mood)) ||
+    allJournals.some((j) => isLockedPlaceholder(j.content)) ||
     allReflections.some((r) => isLockedPlaceholder(r.text) || isLockedPlaceholder(r.mood));
 
   const weeklyMoods = allMoods.filter((m) => toMillis(m.timestamp || m.createdAt) >= sevenDaysAgo);
+  const weeklyJournals = allJournals
+    .filter((j) => toMillis(j.timestamp || j.createdAt) >= sevenDaysAgo)
+    .sort((a, b) => toMillis(b.timestamp || b.createdAt) - toMillis(a.timestamp || a.createdAt));
   const weeklyReflections = allReflections.filter((r) => toMillis(r.timestamp || r.createdAt) >= sevenDaysAgo);
   const weeklyReads = blogReads.filter((b) => toMillis(b.readAt) >= sevenDaysAgo);
+
+  // Deduplicate journals that already have a matching reflection saved from "Reflect with QalbSense"
+  const reflectionJournalSet = new Set(
+    weeklyReflections
+      .map((r) => String(r.journalContent || "").trim().toLowerCase())
+      .filter((t) => t && !isLockedPlaceholder(t))
+  );
+  const standaloneWeeklyJournals = weeklyJournals.filter((j) => {
+    const norm = String(j.content || "").trim().toLowerCase();
+    if (!norm || isLockedPlaceholder(norm)) return false;
+    return !reflectionJournalSet.has(norm);
+  });
 
   const topMoods = buildTopMoods(weeklyMoods, weeklyReflections);
   const earlierTopMoods = topMoods.length === 0 && allMoods.length + allReflections.length > 0
@@ -234,6 +252,9 @@ export async function retrieveWeeklyContext(userId) {
     .toLowerCase();
   const journalBlob = `${weeklyReflections
     .map((r) => `${r.mood || ""} ${r.journalContent || ""}`)
+    .join(" ")
+    .toLowerCase()} ${standaloneWeeklyJournals
+    .map((j) => j.content || "")
     .join(" ")
     .toLowerCase()} ${qaBlob}`;
 
@@ -268,18 +289,32 @@ export async function retrieveWeeklyContext(userId) {
     keyTakeaways: (s.blog.keyTakeaways || []).slice(0, 2),
   }));
 
-  const journalSummary = weeklyReflections
-    .slice(0, 5)
-    .filter((r) => !isLockedPlaceholder(r.journalContent))
-    .map((r) => `${r.mood && !isLockedPlaceholder(r.mood) ? `[${r.mood}] ` : ""}${String(r.journalContent || "").slice(0, 140)}`)
-    .filter(Boolean)
-    .join(" | ");
+  const combinedJournalSnippets = [
+    ...weeklyReflections
+      .filter((r) => r.journalContent && !isLockedPlaceholder(r.journalContent))
+      .map((r) => ({
+        ts: toMillis(r.timestamp || r.createdAt),
+        text: `${r.mood && !isLockedPlaceholder(r.mood) ? `[${r.mood}] ` : ""}${String(r.journalContent || "").slice(0, 140)}`,
+      })),
+    ...standaloneWeeklyJournals.map((j) => ({
+      ts: toMillis(j.timestamp || j.createdAt),
+      text: String(j.content || "").slice(0, 140),
+    })),
+  ]
+    .sort((a, b) => b.ts - a.ts)
+    .slice(0, 6)
+    .map((item) => item.text)
+    .filter(Boolean);
+
+  const journalSummary = combinedJournalSnippets.join(" | ");
 
   return {
     weekKey: getCurrentWeekKey(),
     vaultLocked,
     stats: {
       moodCheckIns: weeklyMoods.length,
+      journalEntriesCount: weeklyJournals.length,
+      standaloneJournalsCount: standaloneWeeklyJournals.length,
       reflectionsCount: weeklyReflections.length,
       sunnahsPracticed: practicedCount,
       sunnahStepsOffered: stepsOfferedCount,
@@ -287,6 +322,7 @@ export async function retrieveWeeklyContext(userId) {
       blogsReadThisWeek: weeklyReads.length,
       totalBlogsRead: blogReads.length,
       totalMoodsAllTime: allMoods.length,
+      totalJournalsAllTime: allJournals.length,
       totalReflectionsAllTime: allReflections.length,
       totalSunnahQAsAllTime: allQAs.length,
     },
@@ -324,9 +360,11 @@ export async function getCachedWeeklyDigest(userId) {
       if (!liveContext) return null;
       const hasAnyActivity =
         (liveContext.stats?.moodCheckIns || 0) > 0 ||
+        (liveContext.stats?.journalEntriesCount || 0) > 0 ||
         (liveContext.stats?.reflectionsCount || 0) > 0 ||
         (liveContext.stats?.sunnahQAsCount || 0) > 0 ||
         (liveContext.stats?.totalMoodsAllTime || 0) > 0 ||
+        (liveContext.stats?.totalJournalsAllTime || 0) > 0 ||
         (liveContext.stats?.totalSunnahQAsAllTime || 0) > 0;
       if (!hasAnyActivity && !liveContext.vaultLocked) return null;
       return {
@@ -373,6 +411,7 @@ export async function getCachedWeeklyDigest(userId) {
     const staleCounts =
       liveContext &&
       ((data.stats?.moodCheckIns || 0) !== (liveContext.stats?.moodCheckIns || 0) ||
+        (data.stats?.journalEntriesCount || 0) !== (liveContext.stats?.journalEntriesCount || 0) ||
         (data.stats?.reflectionsCount || 0) !== (liveContext.stats?.reflectionsCount || 0) ||
         (data.stats?.sunnahQAsCount || 0) !== (liveContext.stats?.sunnahQAsCount || 0));
 
@@ -401,7 +440,7 @@ export async function getCachedWeeklyDigest(userId) {
 export async function generateWeeklyDigest(userId) {
   if (!isVaultUnlocked(userId)) {
     throw new VaultLockedError(
-      "Unlock your Sanctuary Vault before generating a weekly mirror so it can be saved encrypted."
+      "Unlock your Sanctuary Vault before generating a weekly reflection so it can be saved encrypted."
     );
   }
   const context = await retrieveWeeklyContext(userId);

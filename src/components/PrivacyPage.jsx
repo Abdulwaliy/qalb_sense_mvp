@@ -14,7 +14,7 @@ const COLLECTED_DATA_ROWS = [
   ],
   [
     "Encrypted Sanctuary",
-    "Your journal entries, mood check-ins, intensity levels, AI reflections, closing du‘ā’s, Weekly Mirrors, and Ask QalbSense history — encrypted on your device (AES-256-GCM) before storage in Cloud Firestore. QalbSense cannot read this stored ciphertext.",
+    "Your journal entries, mood check-ins, intensity levels, AI reflections, closing du‘ā’s, Weekly Reflections, and Ask QalbSense history — encrypted on your device (AES-256-GCM) before storage in Cloud Firestore. QalbSense cannot read this stored ciphertext.",
   ],
   [
     "Preferences",
@@ -172,11 +172,11 @@ export default function PrivacyPage({ user = null }) {
             <ul>
               <li>
                 <strong>Your journals are encrypted on your device first.</strong> Journals, mood
-                check-ins, reflections, Ask QalbSense history, and weekly mirrors are locked with
+                check-ins, reflections, Ask QalbSense history, and weekly reflections are locked with
                 your Sanctuary Passphrase before they are stored — not even QalbSense can read them.
               </li>
               <li>
-                <strong>Optional AI is always your choice.</strong> Choose <em>Save only</em>{" "}
+                <strong>Optional AI is always your choice.</strong> Choose <em>Save Entry</em>{" "}
                 anytime to keep entries completely private without sending anything to an AI
                 provider.
               </li>
@@ -210,7 +210,7 @@ export default function PrivacyPage({ user = null }) {
           <h2>Your Sanctuary Vault and on-device encryption</h2>
           <p>
             When you save a journal entry, mood check-in, reflection, closing du‘ā’, Ask QalbSense
-            conversation, or Weekly Mirror, QalbSense encrypts those sensitive fields{" "}
+            conversation, or Weekly Reflection, QalbSense encrypts those sensitive fields{" "}
             <strong>inside your browser using AES-256-GCM</strong> before sending them to Cloud
             Firestore.
           </p>
@@ -270,7 +270,7 @@ export default function PrivacyPage({ user = null }) {
           <ul>
             <li>
               Provide your private Muhasabah journal, mood check-ins, reflection history, Ask
-              QalbSense history, and Weekly Mirror across your devices.
+              QalbSense history, and Weekly Reflection across your devices.
             </li>
             <li>
               Generate optional Qur’ān and Sunnah reflections or answers — strictly when you have
@@ -397,7 +397,7 @@ export default function PrivacyPage({ user = null }) {
 
           <ul>
             <li>
-              <strong>Save only (zero AI):</strong> Encrypts your entry in your browser and saves it
+              <strong>Save Entry (zero AI):</strong> Encrypts your entry in your browser and saves it
               to Cloud Firestore. Nothing is ever sent to an AI provider.
             </li>
             <li>
@@ -407,7 +407,7 @@ export default function PrivacyPage({ user = null }) {
               encrypted locally before saving.
             </li>
             <li>
-              <strong>Weekly Mirror digest:</strong> Sends short excerpts (up to 140 characters
+              <strong>Weekly Reflection:</strong> Sends short excerpts (up to 140 characters
               each) of up to your last 5 reflections, along with recent mood themes, over HTTPS to
               generate your weekly reflection.
             </li>
@@ -523,7 +523,7 @@ export default function PrivacyPage({ user = null }) {
           <p>
             If you delete your account from <strong>Settings → Delete Account</strong>, we
             permanently delete your login account along with all stored journals, mood check-ins,
-            reflections, weekly mirrors, Ask QalbSense history, and consent records. Automated
+            reflections, weekly reflections, Ask QalbSense history, and consent records. Automated
             infrastructure backup copies expire automatically within a short standard window, and
             temporary in-memory security rate-limit counters clear on their own.
           </p>

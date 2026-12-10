@@ -100,7 +100,7 @@ const weeklyDigestGuard = createAiGuard({
   userMax: 4,
   windowMs: 15 * 60 * 1000,
   dailyUserQuota: Number(process.env.DAILY_DIGEST_QUOTA || 5),
-  quotaLabel: "weekly mirrors",
+  quotaLabel: "weekly reflections",
 });
 const sunnahQaGuard = createAiGuard({
   bucket: "sunnah-qa",
@@ -141,7 +141,9 @@ const PRIMARY_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 const FALLBACK_MODEL = "openai/gpt-oss-20b";
 const QWEN_FALLBACK_MODEL = "qwen/qwen3.8-27b";
 const GROQ_MODEL_CHAIN = Array.from(new Set([PRIMARY_MODEL, FALLBACK_MODEL, QWEN_FALLBACK_MODEL]));
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
+const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite";
+const GEMINI_MODEL_CHAIN = Array.from(new Set([GEMINI_MODEL, GEMINI_FALLBACK_MODEL]));
 
 const SYSTEM_PROMPT = `You are QalbSense, a warm, human-sounding Islamic reflection companion grounded in the Qur'an, authentic Sunnah, and the understanding of the first three righteous generations (Salaf as-Salih).
 
@@ -294,40 +296,59 @@ async function requestGroqChat(model, userMessage, systemPrompt = SYSTEM_PROMPT,
 }
 
 async function requestGeminiChat(userMessage, systemPrompt = SYSTEM_PROMPT, temperature = 0.65) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: systemPrompt }],
-      },
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: userMessage }],
-        },
-      ],
-      generationConfig: {
-        temperature,
-        maxOutputTokens: 1200,
-        thinkingConfig: {
-          thinkingBudget: 0,
-        },
-      },
-    }),
-    signal: AbortSignal.timeout(15000),
-  });
+  let lastResult = { ok: false, status: 500, data: null, text: "" };
 
-  const data = await response.json();
-  const text = data?.candidates?.[0]?.content?.parts
-    ?.map((p) => p.text || "")
-    .join("")
-    .trim();
+  for (let i = 0; i < GEMINI_MODEL_CHAIN.length; i++) {
+    const model = GEMINI_MODEL_CHAIN[i];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`;
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: systemPrompt }],
+          },
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: userMessage }],
+            },
+          ],
+          generationConfig: {
+            temperature,
+            maxOutputTokens: 1200,
+            thinkingConfig: {
+              thinkingBudget: 0,
+            },
+          },
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
 
-  return { ok: response.ok && Boolean(text), status: response.status, data, text };
+      const data = await response.json().catch(() => ({}));
+      const text = data?.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text || "")
+        .join("")
+        .trim();
+
+      lastResult = { ok: response.ok && Boolean(text), status: response.status, data, text, model };
+      if (lastResult.ok) return lastResult;
+
+      if (i + 1 < GEMINI_MODEL_CHAIN.length) {
+        console.warn(`⚠️ Gemini model ${model} returned ${response.status}; falling back to ${GEMINI_MODEL_CHAIN[i + 1]}...`);
+      }
+    } catch (err) {
+      lastResult = { ok: false, status: 504, data: { error: { message: err.message } }, text: "", model };
+      if (i + 1 < GEMINI_MODEL_CHAIN.length) {
+        console.warn(`⚠️ Gemini model ${model} error (${err.message}); falling back to ${GEMINI_MODEL_CHAIN[i + 1]}...`);
+      }
+    }
+  }
+
+  return lastResult;
 }
 
 function extractGroqContent(result) {
@@ -902,7 +923,7 @@ app.post("/api/reflection", requireFirebaseAuth, requireAiConsent, reflectionGua
     }
     if (String(journal).length > 6000) {
       return res.status(413).json({
-        error: "Journal entry is too long for AI reflection (max 6,000 characters). You can shorten it or use 'Save only'.",
+        error: "Journal entry is too long for AI reflection (max 6,000 characters). You can shorten it or use 'Save Entry'.",
       });
     }
 
@@ -1117,17 +1138,18 @@ app.post("/api/reflection", requireFirebaseAuth, requireAiConsent, reflectionGua
 });
 
 /* ---------------- Weekly Heart & Tazkiyah RAG Digest ---------------- */
-const WEEKLY_DIGEST_PROMPT = `You are QalbSense, a warm, human-sounding Islamic reflection journal summarizing a believer's week of Muhasabah (self-reflection), Tazkiyah (purification of the soul) reading, and Sunnah Q&A questions.
+const WEEKLY_DIGEST_PROMPT = `You are QalbSense, a warm, human-sounding Islamic reflection journal summarizing a believer's week of Muhasabah (self-reflection), Tazkiyah (purification of the soul) reading, and Ask QalbSense questions.
 
 Rules:
 - Format: Write ONE calm, natural paragraph (75–115 words) in simple everyday English. No bullet lists, no headings inside this paragraph.
 - Sound Human (NO AI CLUES): Never sound like an automated analytics report. Do NOT list numbers robotically (avoid "You logged 5 moods, 4 reflections, and 3 Sunnahs") and NEVER say "Based on your data", "Your metrics show", or "As an AI". Speak naturally about the flow of their week and the kinds of questions they sought guidance on (e.g., "This week carried moments of worry alongside quiet questions about softening the heart...").
-- Grounding: Speak only from the week's heart states, Sunnah Q&A themes/questions, essays read, and the suggested next essay provided. Never invent fake questions, facts, essays, du'as, or Arabic wording.
+- Grounding: Speak only from the week's heart states, journal entries, Ask QalbSense themes/questions, essays read, and the suggested next essay provided. Never invent fake questions, facts, essays, du'as, or Arabic wording.
+- Appropriate Language: NEVER say "asked the Sunnah" or "questions to the Sunnah". Always say "your questions in Ask QalbSense" or "seeking guidance from the Qur'an and Sunnah".
 - Translate Arabic: Translate any Arabic term (e.g., Muhasabah, Tazkiyah, Sakinah, Istiqamah) in parentheses.
 ${SALAF_PHILOSOPHY_GUIDANCE}
 - Verified Focus Only: Gently invite one small focus for the coming week grounded strictly in authentic Sunnah/Qur'an concepts (such as Istiqamah (consistency in small deeds — Sahih al-Bukhari 6464), Salah (prayer), Dhikr (remembrance of Allah), or Muhasabah (self-reflection)) and mention the suggested essay by its exact title. Never invent unverified religious practices, unassigned dhikr counts, or generic self-help tips.
-- Sunnah Q&A Wrap: After the main paragraph, on a new line write:
-SUNNAH_QA_WRAP: <25–45 word concise, warm summary wrap specifically highlighting what the user asked the Sunnah this week and the recurring thread in their seeking. If no Sunnah Q&A questions were asked this week, gently note that in 1 short sentence without inventing any questions.>`;
+- Ask QalbSense Wrap: After the main paragraph, on a new line write:
+SUNNAH_QA_WRAP: <25–45 word concise, warm summary wrap specifically highlighting what the user asked in Ask QalbSense this week and the recurring thread in their seeking. Never say "asked the Sunnah" or "questions to the Sunnah". If no Ask QalbSense questions were asked this week, gently note that in 1 short sentence without inventing any questions.>`;
 
 function parseWeeklyDigestResponse(raw = "") {
   const parts = String(raw || "").split(/\nSUNNAH_QA_WRAP:\s*/i);
@@ -1210,14 +1232,14 @@ app.post("/api/weekly-digest", requireFirebaseAuth, requireAiConsent, weeklyDige
       .join("\n");
     const recText = rec
       ? `"${rec.title}" (${rec.category}) — matched section: ${rec.matchedSection || "Overview"}`
-      : "Explore the Tazkiyah Blog";
+      : "Explore the Tazkiyah Journal";
 
     const userMessage = [
-      `7-Day Activity: ${stats.moodCheckIns || 0} mood check-ins, ${stats.reflectionsCount || 0} reflections, ${stats.sunnahsPracticed || 0} of ${stats.sunnahStepsOffered || 0} Sunnah steps practiced (only reflections that carried a Sunnah step count; reflections without one are not expected to have a step), ${stats.sunnahQAsCount || 0} Sunnah Q&A questions asked, ${stats.blogsReadThisWeek || 0} Tazkiyah essays read.`,
+      `7-Day Activity: ${stats.moodCheckIns || 0} mood check-ins, ${stats.journalEntriesCount || 0} journal entries, ${stats.reflectionsCount || 0} reflections, ${stats.sunnahsPracticed || 0} of ${stats.sunnahStepsOffered || 0} Sunnah steps practiced (only reflections that carried a Sunnah step count; reflections without one are not expected to have a step), ${stats.sunnahQAsCount || 0} Ask QalbSense questions asked, ${stats.blogsReadThisWeek || 0} Tazkiyah essays read.`,
       `Top Heart States: ${moodText}.`,
       journalSummary ? `Recent Journal Themes: ${journalSummary}` : "",
-      `Sunnah Q&A Questions Asked: ${qaQuestionsText}.`,
-      qaThemeList ? `Recurring Sunnah Q&A Themes: ${qaThemeList}.` : "",
+      `Ask QalbSense Questions Asked: ${qaQuestionsText}.`,
+      qaThemeList ? `Recurring Ask QalbSense Themes: ${qaThemeList}.` : "",
       `Essays Read This Week: ${readText}.`,
       `Retrieved Recommended Next Essay: ${recText}.`,
       chunkContext ? `Retrieved Passage Context:\n${chunkContext}` : "",
@@ -1246,7 +1268,7 @@ app.post("/api/weekly-digest", requireFirebaseAuth, requireAiConsent, weeklyDige
     if (!ok || !content) {
       console.error("❌ Weekly digest provider error:", result.data);
       return res.status(result.status || 502).json({
-        error: "Unable to generate weekly mirror right now. Please try again.",
+        error: "Unable to generate weekly reflection right now. Please try again.",
       });
     }
 
@@ -1265,7 +1287,7 @@ app.post("/api/weekly-digest", requireFirebaseAuth, requireAiConsent, weeklyDige
     });
   } catch (err) {
     console.error("❌ Weekly digest error:", err);
-    return res.status(500).json({ error: "Unable to generate weekly mirror right now." });
+    return res.status(500).json({ error: "Unable to generate weekly reflection right now." });
   }
 });
 

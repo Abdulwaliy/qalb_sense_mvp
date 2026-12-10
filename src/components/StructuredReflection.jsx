@@ -71,7 +71,7 @@ export default function StructuredReflection({
             )}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
               <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#0d5f3f", textTransform: "uppercase" }}>
-                {verifiedSunnah.verified ? "✓ Verified via SunnahSource" : "✓ Curated Sunnah"} · {verifiedSunnah.source}
+                Hadith Reference · {verifiedSunnah.source}
               </span>
               {verifiedSunnah.inBookRef && (
                 <span style={{ fontSize: 10, color: "#586b61" }}>
@@ -111,7 +111,7 @@ export default function StructuredReflection({
               </p>
             )}
             <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#0d5f3f", textTransform: "uppercase" }}>
-              ✓ Verified · Surah {verifiedAyah.verseKey}
+              Qur’anic Reference · Surah {verifiedAyah.verseKey}
             </span>
             <AyahActions
               verseKey={verifiedAyah.verseKey}
@@ -243,7 +243,7 @@ export default function StructuredReflection({
               )}
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
                 <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#0d5f3f", textTransform: "uppercase" }}>
-                  {verifiedSunnah.verified ? "✓ Verified via SunnahSource" : "✓ Curated Sunnah"} · {verifiedSunnah.source}
+                  Hadith Reference · {verifiedSunnah.source}
                 </span>
                 {verifiedSunnah.inBookRef && (
                   <span style={{ fontSize: 10, color: "#586b61" }}>
@@ -280,7 +280,7 @@ export default function StructuredReflection({
                 </p>
               )}
               <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "#0d5f3f", textTransform: "uppercase" }}>
-                ✓ Verified · Surah {verifiedAyah.verseKey}
+                Qur’anic Reference · Surah {verifiedAyah.verseKey}
               </span>
               <AyahActions
                 verseKey={verifiedAyah.verseKey}
@@ -291,6 +291,25 @@ export default function StructuredReflection({
           )}
         </div>
       ))}
+      {!compact && (
+        <p
+          style={{
+            margin: "4px 2px 0",
+            padding: "10px 12px",
+            borderRadius: 10,
+            background: "#f7faf6",
+            border: "1px solid #e4ece4",
+            fontSize: 11.5,
+            lineHeight: 1.55,
+            color: "#52695d",
+          }}
+        >
+          This reflection is AI-assisted. It draws upon selected Qur’anic verses, Tafsir and Hadith
+          references. It is intended to support personal reflection and learning, not to provide
+          religious rulings. You are encouraged to read the cited sources and consult qualified
+          scholars when needed.
+        </p>
+      )}
     </div>
   );
 }

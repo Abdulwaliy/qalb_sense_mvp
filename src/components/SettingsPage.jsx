@@ -333,7 +333,7 @@ export default function SettingsPage({ user }) {
                   : consent.loadState === "error"
                   ? "Status unavailable — tap Retry."
                   : consent.granted
-                  ? "Enabled for Reflect, Ask QalbSense & Weekly Mirror."
+                  ? "Enabled for Reflect with QalbSense, Ask QalbSense & Weekly Reflection."
                   : "Paused — Save-only encrypted journaling stays active."}
               </div>
             </div>
@@ -571,7 +571,7 @@ export default function SettingsPage({ user }) {
               </h3>
               <p style={{ margin: "0 0 12px", fontSize: 13, lineHeight: 1.55, color: "#42594e" }}>
                 This permanently deletes your login account and all saved journals, moods,
-                reflections, weekly mirrors, and Ask QalbSense history. This action cannot be
+                reflections, weekly reflections, and Ask QalbSense history. This action cannot be
                 undone.
               </p>
               <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#1d3129", marginBottom: 6 }}>

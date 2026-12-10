@@ -199,7 +199,7 @@ export default function WhyWeExistPage() {
                     <span className="wwe-half-dot" aria-hidden="true">
                       ✦
                     </span>
-                    <span>Weekly Mirror to notice gentle patterns and build steady Istiqamah</span>
+                    <span>Weekly Reflection to notice gentle patterns over the past seven days</span>
                   </li>
                 </ul>
               </div>
